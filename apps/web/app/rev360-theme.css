@@ -181,6 +181,65 @@ html[data-rev360-theme="lavender"]:has(.rev360-workspace) {
     outline-offset: 2px;
   }
 
+  /* Shared grid palette, including tables rendered inside dialog portals. */
+  & :is(div, section):has(> table) {
+    background-color: var(--rev360-surface);
+    border-color: var(--rev360-border);
+    box-shadow: 0 3px 12px rgb(78 40 128 / 0.1);
+  }
+
+  & table {
+    background-color: var(--rev360-surface);
+    color: var(--rev360-ink);
+    border-color: var(--rev360-border);
+
+    & :is(thead, tfoot),
+    & :is(thead, tfoot) > tr,
+    & :is(thead, tfoot) > tr > :is(th, td) {
+      background-color: var(--rev360-schedule-header);
+      border-color: var(--rev360-border);
+      color: var(--rev360-ink);
+    }
+
+    & tbody > tr {
+      background-color: var(--rev360-surface);
+      border-color: var(--rev360-border);
+    }
+
+    & tbody > tr:nth-child(even) {
+      background-color: #f6f1fb;
+    }
+
+    & tbody > tr:hover {
+      background-color: var(--rev360-hover);
+    }
+
+    & tbody > tr > :is(td, th) {
+      background-color: inherit;
+      border-color: var(--rev360-border);
+      color: var(--rev360-ink);
+    }
+
+    /* Sticky cells and editable fields also use explicit dark surface utilities. */
+    & :is(input, select, textarea),
+    & [class*="bg-[#0"],
+    & [class*="bg-[#1"],
+    & [class*="bg-[#2"] {
+      background-color: inherit;
+      border-color: var(--rev360-border);
+      color: var(--rev360-ink);
+    }
+
+    & :is(input, select, textarea) {
+      background-color: var(--rev360-surface);
+    }
+
+    & option {
+      background-color: var(--rev360-surface);
+      color: var(--rev360-ink);
+    }
+  }
+
   & .rev360-market-card table {
     & thead tr {
       background: #e9def5;
