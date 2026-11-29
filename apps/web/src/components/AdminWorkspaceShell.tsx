@@ -196,10 +196,10 @@ export function AdminWorkspaceShell({
   }
 
   return (
-    <main className="flex h-screen w-full overflow-hidden">
+    <main className="rev360-workspace flex h-screen w-full overflow-hidden">
       <aside
         className={cn(
-          'relative flex h-screen shrink-0 flex-col border-r border-slate-700/75 bg-slate-950/65 transition-[width] duration-200',
+          'rev360-sidebar relative flex h-screen shrink-0 flex-col border-r border-slate-700/75 bg-slate-950/65 transition-[width] duration-200',
           expanded ? 'w-[248px]' : 'w-[66px]',
         )}
         onMouseEnter={() => setCollapsedSidebarHover(true)}
@@ -262,10 +262,10 @@ export function AdminWorkspaceShell({
             .map((item) => {
               const active = item.id === activeSection || Boolean(item.menuItems?.some((menuItem) => menuItem.active));
               const itemClassName = cn(
-                'flex items-center rounded-md text-[8px] font-semibold uppercase leading-none tracking-[0.02em] transition-[background-color,border-color,color,transform,box-shadow] duration-200 [&_svg]:transition-opacity [&_svg]:duration-200',
+                'rev360-nav-item flex items-center rounded-md text-[8px] font-semibold uppercase leading-none tracking-[0.02em] transition-[background-color,border-color,color,transform,box-shadow] duration-200 [&_svg]:transition-opacity [&_svg]:duration-200',
                 expanded ? 'h-11 w-full justify-start gap-2.5 px-2.5' : 'mx-auto h-11 w-11 justify-center',
                 active
-                  ? 'border border-violet-300/35 bg-gradient-to-r from-violet-500/20 to-transparent text-white shadow-[0_0_0_1px_rgba(119, 87, 217,0.22),0_6px_14px_rgba(15,23,42,0.28)] [&_svg]:opacity-100'
+                  ? 'rev360-nav-active border border-violet-300/35 bg-gradient-to-r from-violet-500/20 to-transparent text-white shadow-[0_0_0_1px_rgba(119, 87, 217,0.22),0_6px_14px_rgba(15,23,42,0.28)] [&_svg]:opacity-100'
                   : 'border border-transparent text-slate-400 [&_svg]:opacity-80 hover:-translate-y-[1px] hover:border-white/10 hover:bg-slate-800/65 hover:text-white hover:shadow-[0_6px_14px_rgba(15,23,42,0.24)] hover:[&_svg]:opacity-100',
               );
               return (
@@ -338,7 +338,7 @@ export function AdminWorkspaceShell({
             {profileMenuOpen ? (
               <div
                 className={cn(
-                  'absolute z-30 rounded-md border border-slate-700 bg-slate-900/95 p-1 shadow-xl',
+                  'rev360-profile-menu absolute z-30 rounded-md border border-slate-700 bg-slate-900/95 p-1 shadow-xl',
                   expanded ? 'bottom-full left-0 right-0 mb-2' : 'bottom-0 left-full ml-2 w-56',
                 )}
               >
@@ -367,7 +367,7 @@ export function AdminWorkspaceShell({
 
             <button
               className={cn(
-                'flex w-full items-center rounded-md border border-slate-700/80 bg-slate-900/60 px-2 py-2 text-slate-200 transition hover:bg-slate-800/80 hover:text-white',
+                'rev360-profile-button flex w-full items-center rounded-md border border-slate-700/80 bg-slate-900/60 px-2 py-2 text-slate-200 transition hover:bg-slate-800/80 hover:text-white',
                 expanded ? 'gap-2.5' : 'justify-center',
               )}
               onClick={() => setProfileMenuOpen((current) => !current)}
