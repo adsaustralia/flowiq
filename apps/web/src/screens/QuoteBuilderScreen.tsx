@@ -6336,7 +6336,7 @@ export function QuoteBuilderScreen({
                     return (
                       <div
                         key={market.id}
-                        className={cn('rounded-xl border p-4 sm:p-4', marketTheme.card, isActiveMarket ? marketTheme.cardActive : '')}
+                        className={cn('rev360-market-card rounded-xl border p-4 sm:p-4', marketTheme.card, isActiveMarket ? marketTheme.cardActive : '')}
                         onClick={() => setActiveMarketId(market.id)}
                         onFocusCapture={() => setActiveMarketId(market.id)}
                       >
@@ -6370,7 +6370,7 @@ export function QuoteBuilderScreen({
                               disabled={isSubmittedCampaign}
                             />
                           </div>
-                          <label className="flex flex-col gap-1 text-xs text-slate-300">
+                          <label className="rev360-market-date-row flex flex-col gap-1 text-xs text-slate-300">
                             Due Date
                             <Input
                               data-market-due-date
@@ -6524,17 +6524,17 @@ export function QuoteBuilderScreen({
                     const marketTheme = MARKET_PLANNING_THEMES[marketIndex % MARKET_PLANNING_THEMES.length];
                     const deliveryAddressOptions = deliveryAddressOptionsFor(market.market);
                     return (
-                      <div key={`finalize-map-${market.id}`} className={cn('relative rounded-xl border', marketTheme.card)}>
-                        <div className="flex items-center justify-between border-b border-white/10 bg-slate-950/85 px-4 py-2">
+                      <div key={`finalize-map-${market.id}`} className={cn('rev360-market-card relative rounded-xl border', marketTheme.card)}>
+                        <div className="rev360-market-banner flex items-center justify-between border-b border-white/10 bg-slate-950/85 px-4 py-2">
                           <div className="flex items-center gap-3">
                             <span className={cn('h-2.5 w-2.5 rounded-full ring-2 ring-violet-300/35', marketTheme.accent)} />
-                            <span className="rounded-md border border-violet-300/35 bg-[rgb(var(--primary-500-rgb)/0.18)] px-2.5 py-1 text-sm font-extrabold uppercase tracking-[0.13em] text-[var(--primary-100)]">
+                            <span className="rev360-market-name rounded-md border border-violet-300/35 bg-[rgb(var(--primary-500-rgb)/0.18)] px-2.5 py-1 text-sm font-extrabold uppercase tracking-[0.13em] text-[var(--primary-100)]">
                               {market.market || 'Market'}
                             </span>
                           </div>
                         </div>
-                        <div className="px-4 py-3">
-                          <label className="flex max-w-xs flex-col gap-1 text-xs text-slate-300">
+                        <div className="rev360-market-date-section px-4 py-3">
+                          <label className="rev360-market-date-row flex max-w-xs flex-col gap-1 text-xs text-slate-300">
                             Due Date
                             <Input
                               data-market-due-date
@@ -7251,7 +7251,7 @@ export function QuoteBuilderScreen({
                           <option
                             key={`draft-market-option-${marketName}`}
                             value={marketName}
-                            style={{ backgroundColor: '#1e293b', color: '#f8fafc' }}
+                            className="bg-slate-800 text-slate-50"
                           >
                             {marketName}
                           </option>
@@ -7261,7 +7261,7 @@ export function QuoteBuilderScreen({
                     </div>
                   </div>
 
-                  <label className="flex h-8 w-full items-center overflow-hidden rounded-md border border-slate-600 bg-slate-800 sm:w-[240px]">
+                  <label className="rev360-due-date flex h-8 w-full items-center overflow-hidden rounded-md border border-slate-600 bg-slate-800 sm:w-[240px]">
                     <span className="inline-flex h-full shrink-0 items-center border-r border-slate-600 px-2.5 text-[11px] font-semibold text-slate-300">Due Date</span>
                     <Input
                       className="relative h-8 min-w-0 flex-1 rounded-none border-0 bg-transparent px-2.5 py-0 pr-8 text-[12px] [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-2 [&::-webkit-calendar-picker-indicator]:cursor-pointer"
