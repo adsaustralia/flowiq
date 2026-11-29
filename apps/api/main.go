@@ -247,6 +247,7 @@ func firstNonEmpty(values ...string) string {
 func (a *app) routes() http.Handler {
 	mux := http.NewServeMux()
 	a.registerOrderRoutes(mux)
+	a.registerTypeCRoutes(mux)
 
 	mux.HandleFunc("GET /api/health", a.handleHealth)
 	mux.HandleFunc("POST /api/auth/login", a.handleLogin)

@@ -29,7 +29,7 @@ export type AuthSession = {
 };
 
 export type TenantRecord = {
-  type?: 'A' | 'B';
+  type?: 'A' | 'B' | 'C';
   id: string;
   name: string;
   code: string;

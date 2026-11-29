@@ -32,6 +32,8 @@ import {
 type UserManagementScreenProps = {
   onBack: () => void;
   tenantId: string;
+  primaryActionClassName?: string;
+  hideTenantPicker?: boolean;
 } & Omit<AdminWorkspaceHandlers, "onBack" | "onOpenUsers">;
 
 type UserFormState = {
@@ -96,6 +98,8 @@ export function UserManagementScreen({
   onOpenShippingCosts,
   onOpenTenants,
   tenantId,
+  primaryActionClassName,
+  hideTenantPicker,
 }: UserManagementScreenProps) {
   const { session } = useAuth();
   const [loading, setLoading] = useState(true);
@@ -131,7 +135,7 @@ export function UserManagementScreen({
     [session?.user.role],
   );
   const isSuperAdmin = session?.user.role === "super_admin";
-  const effectiveTenantId = isSuperAdmin ? selectedTenantId : tenantId;
+  const effectiveTenantId = isSuperAdmin && !hideTenantPicker ? selectedTenantId : tenantId;
   const visibleUsers = useMemo(
     () =>
       isSuperAdmin
@@ -380,7 +384,7 @@ export function UserManagementScreen({
       pageTitle="User Management"
       topBarActions={
         <Button
-          className="h-10 min-w-[138px] rounded-md border border-violet-300/35 bg-violet-500 px-5 text-sm font-semibold text-white shadow-[0_2px_10px_rgba(105, 53, 228,0.25)] transition-all duration-150 hover:-translate-y-[1px] hover:bg-violet-400 hover:shadow-[0_6px_16px_rgba(105, 53, 228,0.32)] focus-visible:ring-2 focus-visible:ring-violet-300/70 focus-visible:ring-offset-0 disabled:border-slate-600 disabled:bg-slate-700 disabled:text-slate-300 disabled:shadow-none disabled:hover:translate-y-0"
+          className={primaryActionClassName ?? "h-10 min-w-[138px] rounded-md border border-violet-300/35 bg-violet-500 px-5 text-sm font-semibold text-white shadow-[0_2px_10px_rgba(105, 53, 228,0.25)] transition-all duration-150 hover:-translate-y-[1px] hover:bg-violet-400 hover:shadow-[0_6px_16px_rgba(105, 53, 228,0.32)] focus-visible:ring-2 focus-visible:ring-violet-300/70 focus-visible:ring-offset-0 disabled:border-slate-600 disabled:bg-slate-700 disabled:text-slate-300 disabled:shadow-none disabled:hover:translate-y-0"}
           disabled={!effectiveTenantId}
           onClick={openCreateUserDialog}
         >
@@ -414,34 +418,36 @@ export function UserManagementScreen({
         ) : null}
 
         <section className="space-y-4">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div className="w-full md:w-auto">
-              <div className="inline-flex h-10 w-full overflow-hidden rounded-md border border-slate-600 bg-slate-800 md:w-[320px]">
-                <span className="inline-flex items-center border-r border-slate-600 bg-slate-700/60 px-4 text-sm font-medium text-slate-100">
-                  Tenant
-                </span>
-                <select
-                  id="tenant-picker"
-                  className="h-full flex-1 bg-slate-800 px-3 text-sm text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/70 disabled:opacity-70"
-                  disabled={!isSuperAdmin || tenantOptions.length === 0}
-                  onChange={(event) => setSelectedTenantId(event.target.value)}
-                  value={effectiveTenantId}
-                >
-                  {tenantOptions.length === 0 ? (
-                    <option value="">No tenants available</option>
-                  ) : null}
-                  {tenantOptions.map((tenant) => (
-                    <option
-                      key={`tenant-option-${tenant.id}`}
-                      value={tenant.id}
-                    >
-                      {tenant.name}
-                    </option>
-                  ))}
-                </select>
+          {!hideTenantPicker ? (
+            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+              <div className="w-full md:w-auto">
+                <div className="inline-flex h-10 w-full overflow-hidden rounded-md border border-slate-600 bg-slate-800 md:w-[320px]">
+                  <span className="inline-flex items-center border-r border-slate-600 bg-slate-700/60 px-4 text-sm font-medium text-slate-100">
+                    Tenant
+                  </span>
+                  <select
+                    id="tenant-picker"
+                    className="h-full flex-1 bg-slate-800 px-3 text-sm text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/70 disabled:opacity-70"
+                    disabled={!isSuperAdmin || tenantOptions.length === 0}
+                    onChange={(event) => setSelectedTenantId(event.target.value)}
+                    value={effectiveTenantId}
+                  >
+                    {tenantOptions.length === 0 ? (
+                      <option value="">No tenants available</option>
+                    ) : null}
+                    {tenantOptions.map((tenant) => (
+                      <option
+                        key={`tenant-option-${tenant.id}`}
+                        value={tenant.id}
+                      >
+                        {tenant.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
             </div>
-          </div>
+          ) : null}
 
           {loading ? (
             <div className="flex items-center justify-center rounded-md border border-slate-700 bg-slate-800/60 px-6 py-14">
@@ -493,7 +499,7 @@ export function UserManagementScreen({
                             <Badge
                               className={
                                 user.active
-                                  ? ""
+                                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
                                   : "border-slate-500/70 bg-slate-800 text-slate-200"
                               }
                             >
@@ -505,29 +511,29 @@ export function UserManagementScreen({
                               {canManage ? (
                                 <>
                                   <Button
-                                    className="h-9 px-3"
+                                    aria-label={`Edit ${user.name}`}
+                                    title="Edit user"
                                     onClick={() => openEditUserDialog(user)}
-                                    size="sm"
+                                    size="icon"
                                     type="button"
                                     variant="secondary"
                                   >
-                                    <Pencil className="h-4 w-4" />
-                                    Edit
+                                    <Pencil aria-hidden="true" className="h-4 w-4" />
                                   </Button>
                                   <Button
-                                    className="h-9 px-3"
+                                    aria-label={`Delete ${user.name}`}
+                                    title="Delete user"
                                     disabled={deletingUserId === user.id}
                                     onClick={() => openDeleteUserDialog(user)}
-                                    size="sm"
+                                    size="icon"
                                     type="button"
                                     variant="destructive"
                                   >
                                     {deletingUserId === user.id ? (
                                       <LoaderCircle className="h-4 w-4 animate-spin text-violet-300" />
                                     ) : (
-                                      <Trash2 className="h-4 w-4" />
+                                      <Trash2 aria-hidden="true" className="h-4 w-4" />
                                     )}
-                                    Delete
                                   </Button>
                                 </>
                               ) : (
@@ -709,7 +715,7 @@ export function UserManagementScreen({
                 </div>
               ) : null}
 
-              <div className="flex justify-end gap-3">
+              <div className={primaryActionClassName ?? "flex justify-end gap-3"}>
                 <Button onClick={closeUserDialog} variant="ghost">
                   Cancel
                 </Button>

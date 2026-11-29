@@ -1,0 +1,37 @@
+/* Use the supplied artwork directly. Blend its white canvas into each theme. */
+.fusion-wordmark {
+  filter: invert(1) hue-rotate(180deg);
+  mix-blend-mode: screen;
+}
+[data-rev360-theme="lavender"] .fusion-wordmark {
+  filter: none;
+  mix-blend-mode: multiply;
+}
+
+/* Darken the wordmark's gradient stops for white button labels. */
+button.fusion-primary {
+  background: linear-gradient(135deg, #ad316e, #633c88);
+  border-color: transparent;
+  color: #fff;
+}
+button.fusion-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #9b295f, #543176);
+}
+button.fusion-primary:focus-visible {
+  outline: 2px solid #c8509a;
+  outline-offset: 2px;
+}
+
+.fusion-theme-switch button > span[aria-hidden="true"] {
+  background: linear-gradient(135deg, #ad316e, #633c88);
+}
+
+.fusion-theme-switch button:hover {
+  border-color: #c8509a;
+}
+
+.fusion-theme-switch button:focus-visible {
+  outline: 2px solid #c8509a;
+  outline-offset: 2px;
+  box-shadow: none;
+}

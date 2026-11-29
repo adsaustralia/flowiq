@@ -1,10 +1,11 @@
 import { createContext, useContext, ReactNode, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowLeft, Building2, ChevronRight, CircleDollarSign, Database, Home, LogOut, MapPin, Settings, Truck, Users } from 'lucide-react';
 import { cn } from '@flowiq/ui';
 import { NavigationLink, navigationUrl } from './NavigationLink';
 import { useAuth } from '../context/AuthContext';
 
-export const EmbeddedWorkspaceContext = createContext(false);
+export const EmbeddedWorkspaceContext = createContext<boolean | { actionTarget: HTMLDivElement | null }>(false);
 
 export type AdminWorkspaceSection = 'home' | 'landing' | 'quote' | 'artwork' | 'users' | 'tenants' | 'mappings' | 'shipping' | 'shipping-costs' | 'printing-costs' | 'settings' | 'sheet-size-settings' | 'material-mapping' | 'materials';
 
@@ -33,6 +34,8 @@ type AdminWorkspaceShellProps = AdminWorkspaceHandlers & {
   hideHeader?: boolean;
   pageTitle?: string;
   topBarActions?: ReactNode;
+  headerSubtitle?: ReactNode;
+  actionTargetRef?: (element: HTMLDivElement | null) => void;
   children: ReactNode;
 };
 
@@ -60,6 +63,8 @@ export function AdminWorkspaceShell({
   hideHeader,
   pageTitle,
   topBarActions,
+  headerSubtitle,
+  actionTargetRef,
   onBack,
   onOpenHome,
   onOpenLanding,
@@ -190,7 +195,9 @@ export function AdminWorkspaceShell({
 
   if (embedded) {
     return <>
-      {topBarActions ? <div className="b-actions" style={{ marginBottom: 20 }}>{topBarActions}</div> : null}
+      {typeof embedded === 'object'
+        ? embedded.actionTarget && createPortal(topBarActions, embedded.actionTarget)
+        : topBarActions && <div className="b-actions" style={{ marginBottom: 20 }}>{topBarActions}</div>}
       {children}
     </>;
   }
@@ -402,7 +409,7 @@ export function AdminWorkspaceShell({
                 <p className="text-[8px] font-semibold uppercase tracking-[0.2em] text-slate-400/45">Powered by ADS</p>
                 <h2 className="mt-0.5 text-[14px] font-semibold leading-tight tracking-tight text-slate-100/90 [text-rendering:geometricPrecision]">Turn Hours into Minutes</h2>
                 <p className="mt-1 max-w-[500px] text-[11px] leading-[1.35] text-slate-300/70">
-                  Integrated with REV360 for faster campaign delivery and workflow automation.
+                  {headerSubtitle ?? 'Integrated with REV360 for faster campaign delivery and workflow automation.'}
                 </p>
               </div>
             </div>
@@ -414,6 +421,7 @@ export function AdminWorkspaceShell({
                 <div className="min-w-0 flex-1 text-center text-slate-300/80" id="workspace-topbar-center-slot" />
                 <div aria-label="Workspace actions" className="flex flex-wrap items-center justify-end gap-3" id="workspace-topbar-actions-slot">
                   {topBarActions}
+                  {actionTargetRef ? <div ref={actionTargetRef} className="contents" /> : null}
                 </div>
               </div>
             </div>

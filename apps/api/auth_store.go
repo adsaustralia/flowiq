@@ -324,7 +324,7 @@ func (s *authStore) createTenant(name, code string, types ...string) (*TenantRec
 	if len(types) > 0 && types[0] != "" {
 		tenantType = types[0]
 	}
-	if tenantType != "A" && tenantType != "B" {
+	if tenantType != "A" && tenantType != "B" && tenantType != "C" {
 		return nil, errors.New("Invalid tenant type")
 	}
 	tenant := TenantRecord{

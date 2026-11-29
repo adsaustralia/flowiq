@@ -23,6 +23,7 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { TenantManagementScreen } from './src/screens/TenantManagementScreen';
 import { UserManagementScreen } from './src/screens/UserManagementScreen';
 import { TypeBWorkspace } from './src/typeB/TypeBWorkspace';
+import { TypeCWorkspace } from './src/typeC/TypeCWorkspace';
 import { fetchTenant } from './src/services/tenantApi';
 import { fetchTenants } from './src/services/adminApi';
 
@@ -311,6 +312,18 @@ function AppShell() {
 
   if (effectiveTenantId && tenantState?.id !== effectiveTenantId) return <div className="p-8">Loading tenant workspace...</div>;
   if (effectiveTenantId && tenantState?.error) return <div role="alert" className="p-8">{tenantState.error}</div>;
+  if (effectiveTenantId && tenantState?.tenant?.type === 'C') {
+    return <TypeCWorkspace
+      key={effectiveTenantId}
+      tenant={tenantState.tenant}
+      tenants={adminTenantOptions}
+      view={view}
+      campaignId={selectedCampaignId}
+      onNavigate={(next, campaignId) => navigateTo(next, { selectedCampaignId: campaignId ?? null, ...clearAutomationFlags })}
+      onSelectTenant={id => navigateTo('landing', { selectedAdminTenantId: id, selectedCampaignId: null, ...clearAutomationFlags })}
+      onTenantsChanged={refreshTenantOptions}
+    />;
+  }
   if (effectiveTenantId && tenantState?.tenant?.type === 'B') {
     return (
       <TypeBWorkspace

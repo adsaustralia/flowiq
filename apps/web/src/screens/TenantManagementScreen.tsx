@@ -29,11 +29,12 @@ import {
 
 type TenantManagementScreenProps = {
   onTenantsChanged?: () => void;
+  primaryActionClassName?: string;
   onBack: () => void;
 } & Omit<AdminWorkspaceHandlers, "onBack" | "onOpenTenants">;
 
 type TenantFormState = {
-  type: "A" | "B";
+  type: "A" | "B" | "C";
   name: string;
   code: string;
 };
@@ -48,6 +49,7 @@ function emptyTenantForm(): TenantFormState {
 
 export function TenantManagementScreen({
   onTenantsChanged,
+  primaryActionClassName,
   onBack,
   onOpenMappings,
   onOpenMaterialMapping,
@@ -226,7 +228,7 @@ export function TenantManagementScreen({
       pageTitle="Tenant Management"
       topBarActions={
         <Button
-          className="h-10 min-w-[150px] rounded-md border border-violet-300/35 bg-violet-500 px-5 text-sm font-semibold text-white shadow-[0_2px_10px_rgba(105, 53, 228,0.25)] transition-all duration-150 hover:-translate-y-[1px] hover:bg-violet-400 hover:shadow-[0_6px_16px_rgba(105, 53, 228,0.32)] focus-visible:ring-2 focus-visible:ring-violet-300/70 focus-visible:ring-offset-0"
+          className={primaryActionClassName ?? "h-10 min-w-[150px] rounded-md border border-violet-300/35 bg-violet-500 px-5 text-sm font-semibold text-white shadow-[0_2px_10px_rgba(105, 53, 228,0.25)] transition-all duration-150 hover:-translate-y-[1px] hover:bg-violet-400 hover:shadow-[0_6px_16px_rgba(105, 53, 228,0.32)] focus-visible:ring-2 focus-visible:ring-violet-300/70 focus-visible:ring-offset-0"}
           onClick={openCreateTenantDialog}
           type="button"
         >
@@ -397,8 +399,8 @@ export function TenantManagementScreen({
 
               <div className="space-y-2">
                 <Label htmlFor="tenant-type">Tenant type</Label>
-                <select id="tenant-type" className="w-full rounded-md border border-slate-600 bg-slate-900 p-2" disabled={Boolean(editingTenantId)} value={tenantForm.type} onChange={event => setTenantForm(current => ({ ...current, type: event.target.value as "A" | "B" }))}>
-                  <option value="A">Type A</option><option value="B">Type B</option>
+                <select id="tenant-type" className="w-full rounded-md border border-slate-600 bg-slate-900 p-2" disabled={Boolean(editingTenantId)} value={tenantForm.type} onChange={event => setTenantForm(current => ({ ...current, type: event.target.value as "A" | "B" | "C" }))}>
+                  <option value="A">Type A</option><option value="B">Type B</option><option value="C">Type C — Excel Processor</option>
                 </select>
               </div>
               <div className="space-y-2">
@@ -435,6 +437,7 @@ export function TenantManagementScreen({
                 </Button>
 
                 <Button
+                  className={primaryActionClassName}
                   disabled={savingTenant || !tenantForm.name.trim() || !tenantForm.code.trim()}
                   onClick={() => void handleSaveTenant()}
                   type="button"
