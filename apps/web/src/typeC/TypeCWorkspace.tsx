@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { TenantRecord } from '@flowiq/shared';
 import { Button, Input } from '@flowiq/ui';
-import { ArrowLeft, Download, FileSpreadsheet, LoaderCircle, Plus, Save, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, Download, FileSpreadsheet, LoaderCircle, Pencil, Plus, Save, Trash2, Upload } from 'lucide-react';
 import { AdminWorkspaceShell, EmbeddedWorkspaceContext } from '../components/AdminWorkspaceShell';
 import { DashboardThemeSelect } from '../components/DashboardThemeSelect';
 import { useAuth } from '../context/AuthContext';
@@ -243,7 +243,7 @@ export function TypeCWorkspace({ tenant, tenants, view, campaignId, onNavigate, 
               {editingStock ? <Button type="button" variant="secondary" disabled={busy} onClick={() => { setEditingStock(false); setDraft({ stock: '', rate: '', loadingPercent: '0' }); }}>Cancel edit</Button> : null}
             </form>
             <div className="overflow-x-auto rounded-md border border-slate-700"><table className="dense-table w-full text-sm"><thead><tr className="bg-slate-950 text-left"><th>Stock and finish</th><th>Rate / m²</th><th>DS loading</th><th>Actions</th></tr></thead><tbody>
-              {rates.map(r => <tr key={r.stock} className="border-t border-slate-700 bg-slate-900"><td className="whitespace-pre-line">{r.stock}</td><td>{number(r.rate)}</td><td>{number(r.loadingPercent)}%</td><td><div className="flex gap-2"><Button type="button" variant="secondary" disabled={busy} onClick={() => { setEditingStock(true); setDraft({ stock: r.stock, rate: String(r.rate), loadingPercent: String(r.loadingPercent) }); }}>Edit</Button><Button type="button" variant="destructive" disabled={busy} aria-label={`Delete ${r.stock}`} onClick={() => { if (window.confirm(`Delete pricing for ${r.stock}?`)) void saveRate(r); }}><Trash2 className="h-4 w-4" /></Button></div></td></tr>)}
+              {rates.map(r => <tr key={r.stock} className="border-t border-slate-700 bg-slate-900"><td className="whitespace-pre-line">{r.stock}</td><td>{number(r.rate)}</td><td>{number(r.loadingPercent)}%</td><td><div className="flex gap-2"><Button type="button" variant="secondary" size="icon" disabled={busy} aria-label={`Edit ${r.stock}`} title="Edit stock pricing" onClick={() => { setEditingStock(true); setDraft({ stock: r.stock, rate: String(r.rate), loadingPercent: String(r.loadingPercent) }); }}><Pencil aria-hidden="true" className="h-4 w-4" /></Button><Button type="button" variant="destructive" size="icon" disabled={busy} aria-label={`Delete ${r.stock}`} title="Delete stock pricing" onClick={() => { if (window.confirm(`Delete pricing for ${r.stock}?`)) void saveRate(r); }}><Trash2 className="h-4 w-4" /></Button></div></td></tr>)}
               {!rates.length ? <tr><td colSpan={4}>No stock pricing configured. Upload a workbook to discover the stock names you need.</td></tr> : null}
             </tbody></table></div>
           </> : <>

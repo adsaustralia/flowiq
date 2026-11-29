@@ -323,20 +323,21 @@ export function TenantManagementScreen({
                         <td className="border border-slate-700 px-4 py-3">
                           <div className="flex items-center justify-center gap-2">
                             <Button
-                              className="h-9 px-3"
+                              aria-label={`Edit ${tenant.name}`}
+                              title="Edit tenant"
                               onClick={() => openEditTenantDialog(tenant)}
-                              size="sm"
+                              size="icon"
                               type="button"
                               variant="secondary"
                             >
                               <Pencil className="h-4 w-4" />
-                              Edit
                             </Button>
                             <Button
-                              className="h-9 px-3"
+                              aria-label={`Delete ${tenant.name}`}
+                              title="Delete tenant"
                               disabled={deletingTenantId === tenant.id}
                               onClick={() => openDeleteTenantDialog(tenant)}
-                              size="sm"
+                              size="icon"
                               type="button"
                               variant="destructive"
                             >
@@ -345,7 +346,6 @@ export function TenantManagementScreen({
                               ) : (
                                 <Trash2 className="h-4 w-4" />
                               )}
-                              Delete
                             </Button>
                           </div>
                         </td>
