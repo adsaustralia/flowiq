@@ -1,0 +1,385 @@
+/* Both dashboard themes share the same typography. */
+.rev360-workspace:has(.rev360-dashboard) {
+  font-family: Arial, Helvetica, sans-serif;
+
+  & .rev360-hero h1 {
+    font-size: clamp(1.375rem, 2vw, 2rem);
+    font-weight: 700;
+    letter-spacing: normal;
+  }
+
+  & .rev360-hero h1 + p {
+    font-size: clamp(0.875rem, 1.1vw, 1.125rem);
+    line-height: 1.3;
+  }
+
+  & .rev360-hero .btn-theme-primary {
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  & .rev360-field :is(input, select) {
+    font-size: 0.9375rem;
+  }
+
+  & .rev360-workflow text {
+    font-family: inherit;
+  }
+
+  & .campaign-dashboard-table {
+    font-size: clamp(0.875rem, 1vw, 1rem);
+
+    & th {
+      font-size: 0.875rem;
+      letter-spacing: normal;
+    }
+
+    & [data-status] {
+      font-size: 0.8125rem;
+      letter-spacing: normal;
+    }
+  }
+}
+
+/* Set the palette on body so Radix dialogs and other portals inherit it. */
+html[data-rev360-theme="lavender"]:has(.rev360-workspace) {
+  color-scheme: light;
+
+  & body {
+    --rev360-canvas: #f3eff9;
+    --rev360-surface: #fbf9fd;
+    --rev360-border: #ded6e9;
+    --rev360-accent-border: #d4c3ef;
+    --rev360-ink: #251e36;
+    --rev360-muted: #554966;
+    --rev360-accent: #5526c8;
+    --rev360-hover: #ede4fa;
+    --rev360-schedule-surface: #f9f5fd;
+    --rev360-schedule-header: #e8dff5;
+    --primary-500: var(--rev360-accent);
+    --primary-500-rgb: 85, 38, 200;
+    --primary-400: #6737d5;
+    --primary-400-rgb: 103, 55, 213;
+    --primary-100: #48218e;
+    --color-slate-50: var(--rev360-ink);
+    --color-slate-100: #302641;
+    --color-slate-200: #463857;
+    --color-slate-300: var(--rev360-muted);
+    --color-slate-400: #605370;
+    --color-slate-500: #685b79;
+    --color-slate-600: #aa9ab9;
+    --color-slate-700: #d5c9e4;
+    --color-slate-800: #ebe3f4;
+    --color-slate-900: #f9f5fd;
+    --color-slate-950: #fdfbff;
+    --color-violet-100: #422079;
+    --color-violet-200: #502491;
+    --color-violet-300: #6942a6;
+    --color-violet-400: #7443cc;
+    --color-violet-500: #6838ce;
+    --color-violet-600: var(--rev360-accent);
+    --color-sky-200: #145c87;
+    --color-sky-300: #206488;
+    --color-emerald-200: #17604a;
+    --color-emerald-300: #17604a;
+    --color-amber-200: #714800;
+    --color-amber-300: #805400;
+    --color-rose-200: #8e263d;
+    --color-rose-300: #9a2942;
+    background: var(--rev360-canvas);
+    color: var(--rev360-ink);
+  }
+
+  & :is(.text-white, .hover\:text-white:hover) {
+    color: var(--rev360-white-utility, var(--rev360-ink));
+  }
+
+  /* Solid purple controls retain white labels, including nested labels and icons. */
+  & :is(button, a):is(
+    .btn-theme-primary,
+    .from-violet-600.to-violet-500,
+    .bg-violet-400,
+    .bg-violet-500,
+    .bg-violet-600,
+    .bg-rose-500,
+    [class~="bg-[var(--primary-400)]"],
+    [class~="bg-[var(--primary-500)]"]
+  ) {
+    --rev360-white-utility: #fff;
+    color: var(--rev360-white-utility);
+  }
+
+  & .rev360-market-card {
+    background: #fdfbff;
+    border-color: var(--rev360-accent-border);
+    box-shadow: 0 3px 12px rgb(78 40 128 / 0.1);
+  }
+
+  & .rev360-market-banner {
+    background: linear-gradient(100deg, #e9dcfa, #f7efff);
+    border-start-start-radius: inherit;
+    border-start-end-radius: inherit;
+    border-color: var(--rev360-accent-border);
+  }
+
+  & .rev360-market-name {
+    background: #e0cdf8;
+    border-color: #c9aaf1;
+  }
+
+  & .rev360-due-date,
+  & [data-market-due-date] {
+    background: var(--rev360-surface);
+    border-color: #c9b5e6;
+    color: var(--rev360-ink);
+    height: 2.5rem;
+    font-size: 0.875rem;
+  }
+
+  & .rev360-market-date-section {
+    padding-block: 0.375rem;
+  }
+
+  & .rev360-market-date-row {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.375rem 0.625rem;
+    font-weight: 600;
+  }
+
+  & .rev360-market-date-row [data-market-due-date] {
+    width: 9rem;
+    max-width: 100%;
+    height: 1.875rem;
+    padding: 0 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+
+  @media (width >= 40rem) {
+    & .rev360-due-date {
+      width: 13.5rem;
+    }
+  }
+
+  & .rev360-due-date > span {
+    background: #e9def5;
+    border-color: #c9b5e6;
+    color: #48218e;
+    font-size: 0.8125rem;
+  }
+
+  & .rev360-due-date input {
+    height: 100%;
+    color: var(--rev360-ink);
+    font-size: inherit;
+  }
+
+  & .rev360-due-date:focus-within {
+    outline: 2px solid var(--rev360-accent);
+    outline-offset: 2px;
+  }
+
+  & .rev360-market-card table {
+    & thead tr {
+      background: #e9def5;
+      border-color: var(--rev360-accent-border);
+      color: var(--rev360-ink);
+    }
+
+    & tbody tr:nth-child(even) {
+      background: #f5effb;
+    }
+
+    & tbody tr:hover {
+      background: #eee3fa;
+    }
+  }
+
+  & [class*="border-white/"] {
+    --color-white: #756283;
+  }
+}
+
+[data-rev360-theme="lavender"] .rev360-workspace {
+  & .rev360-sidebar {
+    background: var(--rev360-surface);
+    border-color: var(--rev360-border);
+  }
+
+  & .rev360-sidebar > div {
+    border-color: var(--rev360-border);
+  }
+
+  & .rev360-nav-item {
+    color: var(--rev360-muted);
+  }
+
+  & .rev360-nav-item:hover,
+  & .rev360-nav-active {
+    background: var(--rev360-hover);
+    border-color: var(--rev360-accent-border);
+    color: var(--rev360-accent);
+    box-shadow: none;
+  }
+
+  & .rev360-profile-menu,
+  & .rev360-profile-button,
+  & .rev360-profile-button > span:first-child {
+    background: var(--rev360-surface);
+    border-color: var(--rev360-accent-border);
+    color: var(--rev360-ink);
+  }
+
+  & .rev360-profile-menu :is(p, button),
+  & .rev360-profile-button span {
+    color: var(--rev360-ink);
+  }
+
+  & .rev360-profile-menu button:hover,
+  & .rev360-profile-button:hover {
+    background: var(--rev360-hover);
+  }
+
+  & .rev360-hero {
+    background: linear-gradient(105deg, #faf7fd, #ebe2fa);
+    border-color: var(--rev360-accent-border);
+    box-shadow: none;
+  }
+
+  & .rev360-hero > .pointer-events-none {
+    background: none;
+  }
+
+  & .rev360-wordmark {
+    filter: url(#rev360-dark-wordmark);
+  }
+
+  & .rev360-hero h1 {
+    color: var(--rev360-ink);
+  }
+
+  & .rev360-hero p {
+    color: var(--rev360-muted);
+  }
+
+  & .rev360-field,
+  & .rev360-field option {
+    background: var(--rev360-surface);
+    border-color: var(--rev360-accent-border);
+    color: var(--rev360-ink);
+    box-shadow: none;
+  }
+
+  & .rev360-field :is(svg, span, input, select),
+  & .rev360-field input::placeholder {
+    color: var(--rev360-muted);
+  }
+
+  & .rev360-field:focus-within {
+    outline: 2px solid var(--rev360-accent);
+    outline-offset: 2px;
+  }
+
+  & .rev360-hero .btn-theme-primary {
+    box-shadow: none;
+  }
+
+  & .rev360-workflow {
+    & rect {
+      fill: var(--rev360-surface);
+      stroke: var(--rev360-accent-border);
+    }
+
+    & text {
+      fill: var(--rev360-muted);
+    }
+
+    & text[font-weight="600"] {
+      fill: var(--rev360-ink);
+    }
+
+    & circle {
+      fill: var(--rev360-accent);
+      fill-opacity: 0.85;
+    }
+
+    & stop {
+      stop-color: var(--rev360-accent);
+    }
+
+    & :is(circle[cx="90"], path[stroke="#38BDF8"], text[x="52"]) {
+      display: none;
+    }
+  }
+
+  & .rev360-panel {
+    background: var(--rev360-surface);
+    border-color: var(--rev360-border);
+    box-shadow: none;
+  }
+
+  & .rev360-panel :is(h2, p) {
+    color: var(--rev360-ink);
+  }
+
+  & .campaign-dashboard-table {
+    & th {
+      background: #e8dff5;
+      border-color: var(--rev360-border);
+      color: var(--rev360-ink);
+    }
+
+    & tbody tr {
+      background: var(--rev360-surface);
+      border-top-color: var(--rev360-border);
+    }
+
+    & tbody tr:nth-child(even) {
+      background: #f6f1fb;
+    }
+
+    & tbody tr:hover {
+      background: var(--rev360-hover);
+    }
+
+    & td,
+    & td :is(a, button) {
+      color: var(--rev360-ink);
+    }
+
+    & td :is(a, button):hover {
+      color: var(--rev360-accent);
+    }
+
+    & td :is(a, button)[aria-label] {
+      border-color: var(--rev360-border);
+    }
+
+    & td :is(a, button)[aria-label]:hover {
+      background: var(--rev360-surface);
+    }
+
+    & td :is(a, button):disabled {
+      color: var(--rev360-muted);
+      opacity: 0.5;
+    }
+
+    & td span[class*="text-violet-"],
+    & td span[class*="text-sky-"] {
+      color: var(--rev360-accent);
+    }
+
+    & [data-status] {
+      background: #fff0ce;
+      border-color: transparent;
+      color: #624000;
+    }
+
+    & [data-status="submitted"] {
+      background: #daf1e7;
+      color: #15533e;
+    }
+  }
+}

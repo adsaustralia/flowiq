@@ -1,3 +1,4 @@
+import { DashboardThemeSelect } from '../components/DashboardThemeSelect';
 import { NavigationLink, navigationUrl } from '../components/NavigationLink';
 import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -46,7 +47,7 @@ function downloadBlob(blob: Blob, fileName: string) {
 function WorkflowIllustration() {
   return (
     <div className="relative h-[180px] w-full bg-transparent p-0 sm:h-[196px] lg:h-[218px] xl:h-[235px]">
-      <svg className="relative h-full w-full" fill="none" viewBox="34 14 548 280" xmlns="http://www.w3.org/2000/svg">
+      <svg className="rev360-workflow relative h-full w-full" fill="none" viewBox="34 14 548 280" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <linearGradient id="nodeFill" x1="0" x2="1" y1="0" y2="1">
             <stop offset="0%" stopColor="#1e163c" />
@@ -357,16 +358,28 @@ export function CampaignLandingScreen({ onOpenCampaign, selectedTenantId, initia
   }, [campaigns, searchQuery]);
 
   return (
-    <main className="dashboard-default-scale dense-main flex h-full min-h-0 w-full flex-col gap-4 overflow-hidden">
+    <main className="rev360-dashboard dashboard-default-scale dense-main flex h-full min-h-0 w-full flex-col gap-4 overflow-hidden">
       {showHero ? (
-        <section className="relative shrink-0 overflow-hidden rounded-xl border border-[rgba(255,255,255,0.08)] bg-black px-5 pb-2.5 pt-1.5 shadow-[0_24px_70px_rgba(2,6,23,0.42)] backdrop-blur-xl sm:px-6 sm:pb-3 sm:pt-2 xl:px-6 xl:pb-4 xl:pt-3">
+        <section className="rev360-hero relative shrink-0 overflow-hidden rounded-xl border border-[rgba(255,255,255,0.08)] bg-black px-5 pb-2.5 pt-1.5 shadow-[0_24px_70px_rgba(2,6,23,0.42)] backdrop-blur-xl sm:px-6 sm:pb-3 sm:pt-2 xl:px-6 xl:pb-4 xl:pt-3">
           <div className="pointer-events-none absolute inset-y-0 right-0 w-[48%] bg-gradient-to-l from-violet-600/20 via-violet-500/8 to-transparent" />
           <div className="relative grid min-h-[190px] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start xl:min-h-[213px] xl:gap-9">
             <div className="max-w-2xl pt-1.5 lg:self-stretch lg:flex lg:flex-col">
               <div className="mb-4 w-fit max-w-full">
+                <svg aria-hidden="true" className="pointer-events-none absolute" height="0" width="0">
+                  <defs>
+                    <filter id="rev360-dark-wordmark" colorInterpolationFilters="sRGB">
+                      {/* Select the white lettering by its green channel, leaving the purple brush intact. */}
+                      <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 4 0 0 -3" />
+                      <feComposite in2="SourceAlpha" operator="in" result="lettering" />
+                      <feFlood floodColor="#202020" />
+                      <feComposite in2="lettering" operator="in" />
+                      <feComposite in2="SourceGraphic" operator="over" />
+                    </filter>
+                  </defs>
+                </svg>
                 <img
                   alt="Revolution360"
-                  className="h-auto w-[282px] max-w-full md:w-[343px] xl:w-[405px]"
+                  className="rev360-wordmark h-auto w-[282px] max-w-full md:w-[343px] xl:w-[405px]"
                   src="/images/revolution360-wordmark-white.png"
                 />
                 <p className="-mt-0.5 text-right text-[8px] font-semibold uppercase tracking-[0.2em] text-slate-400">POWERED BY ADS</p>
@@ -381,7 +394,7 @@ export function CampaignLandingScreen({ onOpenCampaign, selectedTenantId, initia
                 >
                   Create Campaign
                 </Button>
-                <div className="flex h-9 w-[220px] items-center gap-2 rounded-md border border-white/15 bg-[#15122b]/90 px-3 text-slate-200 shadow-[0_6px_20px_rgba(2,6,23,0.25)]">
+                <div className="rev360-field flex h-9 w-[220px] items-center gap-2 rounded-md border border-white/15 bg-[#15122b]/90 px-3 text-slate-200 shadow-[0_6px_20px_rgba(2,6,23,0.25)]">
                   <Search className="h-4 w-4 shrink-0 text-slate-400" />
                   <input
                     className="w-full bg-transparent text-[11px] text-slate-100 placeholder:text-slate-500 focus:outline-none"
@@ -392,7 +405,7 @@ export function CampaignLandingScreen({ onOpenCampaign, selectedTenantId, initia
                   />
                 </div>
                 {tenantOptions.length > 0 ? (
-                  <div className="flex h-9 w-[220px] items-center overflow-hidden rounded-md border border-violet-300/25 bg-[#15122b]/90 text-slate-200 shadow-[0_6px_20px_rgba(2,6,23,0.25)]">
+                  <div className="rev360-field flex h-9 w-[220px] items-center overflow-hidden rounded-md border border-violet-300/25 bg-[#15122b]/90 text-slate-200 shadow-[0_6px_20px_rgba(2,6,23,0.25)]">
                     <span className="flex h-full items-center border-r border-white/10 bg-violet-500/10 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-violet-200">
                       Tenant
                     </span>
@@ -410,6 +423,7 @@ export function CampaignLandingScreen({ onOpenCampaign, selectedTenantId, initia
                     </select>
                   </div>
                 ) : null}
+                <DashboardThemeSelect />
               </div>
             </div>
             <WorkflowIllustration />
@@ -420,11 +434,11 @@ export function CampaignLandingScreen({ onOpenCampaign, selectedTenantId, initia
       {error ? <div className="rounded-md border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-[11px] font-medium text-rose-200">{error}</div> : null}
 
       {loading ? (
-        <div className="flex items-center justify-center rounded-md border border-slate-700 bg-slate-900/90 px-6 py-20">
+        <div className="rev360-panel flex items-center justify-center rounded-md border border-slate-700 bg-slate-900/90 px-6 py-20">
           <LoaderCircle className="h-6 w-6 animate-spin text-violet-300" />
         </div>
       ) : filteredCampaigns.length === 0 ? (
-        <Card className="border-white/10 bg-[#1a1733]">
+        <Card className="rev360-panel border-white/10 bg-[#1a1733]">
           <CardContent className="flex flex-col items-center gap-4 px-6 py-16 text-center">
             <FolderKanban className="h-12 w-12 text-violet-300" />
             <div className="space-y-2">
@@ -442,7 +456,7 @@ export function CampaignLandingScreen({ onOpenCampaign, selectedTenantId, initia
           </CardContent>
         </Card>
       ) : (
-        <section className="min-h-0 flex-1 overflow-auto rounded-md border border-white/10 bg-[#1a1733] shadow-[0_10px_24px_rgba(2,6,23,0.22)]">
+        <section className="rev360-panel min-h-0 flex-1 overflow-auto rounded-md border border-white/10 bg-[#1a1733] shadow-[0_10px_24px_rgba(2,6,23,0.22)]">
           <table className="campaign-dashboard-table dense-table w-full border-collapse text-[10.5px]">
             <colgroup>
               <col className="w-[35%]" />
@@ -515,7 +529,7 @@ export function CampaignLandingScreen({ onOpenCampaign, selectedTenantId, initia
                   <td className="px-5 py-2.5 text-slate-300">{formatCampaignDate(campaign.campaignStartDate)}</td>
                   <td className="px-5 py-2.5 text-center text-slate-300">{campaign.numberOfWeeks || '0'}</td>
                   <td className="px-5 py-2.5 text-center">
-                    <span className={campaign.status === 'submitted'
+                    <span data-status={campaign.status} className={campaign.status === 'submitted'
                       ? 'inline-flex rounded-full border border-emerald-300/35 bg-emerald-500/15 px-2.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em] text-emerald-200'
                       : 'inline-flex rounded-full border border-amber-300/35 bg-amber-500/15 px-2.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em] text-amber-200'}
                     >

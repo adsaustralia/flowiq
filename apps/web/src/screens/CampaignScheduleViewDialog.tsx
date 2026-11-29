@@ -819,8 +819,8 @@ export function CampaignScheduleViewDialog({
   return (
     <>
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[100dvh] w-screen max-w-none flex-col overflow-hidden border-0 bg-[#181433]/95 p-0 shadow-2xl shadow-black/50 sm:h-[92vh] sm:w-[92vw] sm:rounded-xl sm:border sm:border-white/10 md:h-[85vh] md:w-[96vw] md:max-w-[1800px] lg:min-w-[1320px] lg:w-[84vw]">
-        <DialogHeader className="sticky top-0 z-20 space-y-3 border-b border-white/10 bg-gradient-to-b from-[#241b45] to-[#181433] px-7 py-5 backdrop-blur-sm">
+      <DialogContent className="flex h-[100dvh] w-screen max-w-none flex-col overflow-hidden border-0 bg-[var(--rev360-schedule-surface,#181433)]/95 p-0 shadow-2xl shadow-black/50 sm:h-[92vh] sm:w-[92vw] sm:rounded-xl sm:border sm:border-white/10 md:h-[85vh] md:w-[96vw] md:max-w-[1800px] lg:min-w-[1320px] lg:w-[84vw]">
+        <DialogHeader className="sticky top-0 z-20 space-y-3 border-b border-white/10 bg-gradient-to-b from-[var(--rev360-schedule-header,#241b45)] to-[var(--rev360-schedule-surface,#181433)] px-7 py-5 backdrop-blur-sm">
           <div className="flex items-start justify-between gap-4">
             <DialogTitle className="text-2xl font-semibold text-white">Campaign Schedule Details</DialogTitle>
             <div className="hidden items-center gap-2 md:flex">
@@ -998,7 +998,7 @@ export function CampaignScheduleViewDialog({
                 </div>
               </div>
             </div>
-            <div className="shrink-0 border-t border-white/10 bg-gradient-to-b from-[#21193f] to-[#16122f] px-5 py-4 sm:px-7">
+            <div className="shrink-0 border-t border-white/10 bg-gradient-to-b from-[var(--rev360-schedule-header,#21193f)] to-[var(--rev360-schedule-surface,#16122f)] px-5 py-4 sm:px-7">
               <div className="flex items-center justify-between gap-4">
                 <div className="min-h-[1.5rem] flex-1">
                   {actionError ? (
@@ -1070,7 +1070,7 @@ export function CampaignScheduleViewDialog({
         if (!nextOpen) setSelectedAssetDetails(null);
       }}
     >
-      <DialogContent className="max-h-[90vh] w-[95vw] max-w-[95vw] overflow-y-auto border border-white/10 bg-[#181433] md:w-[66vw] md:max-w-[66vw]">
+      <DialogContent className="max-h-[90vh] w-[95vw] max-w-[95vw] overflow-y-auto border border-white/10 bg-[var(--rev360-schedule-surface,#181433)] md:w-[66vw] md:max-w-[66vw]">
         <DialogHeader>
           <DialogTitle className="text-white">Asset Details</DialogTitle>
           <DialogDescription className="text-slate-300">{selectedAssetDetails?.title || ''}</DialogDescription>
@@ -1132,7 +1132,7 @@ export function CampaignScheduleViewDialog({
       }}
     >
       <DialogContent
-        className="max-h-[90vh] overflow-y-auto border border-white/10 bg-[#181433] p-6"
+        className="max-h-[90vh] overflow-y-auto border border-white/10 bg-[var(--rev360-schedule-surface,#181433)] p-6"
         style={{ width: '70vw', maxWidth: '70vw', maxHeight: '90vh' }}
       >
         <DialogHeader>
