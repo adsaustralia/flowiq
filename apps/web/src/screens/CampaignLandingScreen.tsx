@@ -388,7 +388,10 @@ export function CampaignLandingScreen({ onOpenCampaign, selectedTenantId, initia
       {showHero ? (
         <section className="rev360-hero relative shrink-0 overflow-hidden rounded-xl border border-[rgba(255,255,255,0.08)] bg-black px-5 pb-2.5 pt-1.5 shadow-[0_24px_70px_rgba(2,6,23,0.42)] backdrop-blur-xl sm:px-6 sm:pb-3 sm:pt-2 xl:px-6 xl:pb-4 xl:pt-3">
           <div className="pointer-events-none absolute inset-y-0 right-0 w-[48%] bg-gradient-to-l from-violet-600/20 via-violet-500/8 to-transparent" />
-          <div className="relative grid min-h-[190px] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start xl:min-h-[213px] xl:gap-9">
+          <div className="absolute right-5 top-4 z-10 sm:right-6">
+            <DashboardThemeSelect />
+          </div>
+          <div className="relative grid min-h-[190px] items-start gap-5 pt-12 sm:pt-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start xl:min-h-[213px] xl:gap-9">
             <div className="max-w-2xl pt-1.5 lg:self-stretch lg:flex lg:flex-col">
               <div className="mb-4 w-fit max-w-full">
                 <svg aria-hidden="true" className="pointer-events-none absolute" height="0" width="0">
@@ -449,7 +452,6 @@ export function CampaignLandingScreen({ onOpenCampaign, selectedTenantId, initia
                     </select>
                   </div>
                 ) : null}
-                <DashboardThemeSelect />
               </div>
             </div>
             <WorkflowIllustration />

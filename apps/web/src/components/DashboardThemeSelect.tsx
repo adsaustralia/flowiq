@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Moon, Sun } from 'lucide-react';
 
 import { STORAGE_KEY } from './dashboardTheme';
 type Theme = 'existing' | 'lavender';
@@ -13,16 +14,15 @@ export function DashboardThemeSelect() {
   }, []);
 
   return (
-    <label className="rev360-field flex h-9 items-center rounded-md border border-violet-300/25 bg-[#15122b]/90 text-slate-200">
-      <span className="flex h-full items-center rounded-l-md border-r border-white/10 bg-violet-500/10 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-violet-200">
-        Theme
-      </span>
-      <select
-        aria-label="Dashboard theme"
-        className="h-full bg-transparent px-3 text-[11px] font-semibold text-slate-100 outline-none"
-        value={theme}
-        onChange={(event) => {
-          const next = event.target.value as Theme;
+    <button
+        type="button"
+        role="switch"
+        aria-label="Light theme"
+        aria-checked={theme === 'lavender'}
+        title={`Switch to ${theme === 'lavender' ? 'dark' : 'light'} theme`}
+        className="rev360-field flex h-9 items-center gap-2.5 rounded-full border border-violet-300/25 bg-[#15122b]/90 px-3 text-slate-200 transition hover:border-violet-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-2"
+        onClick={() => {
+          const next: Theme = theme === 'lavender' ? 'existing' : 'lavender';
           setTheme(next);
           document.documentElement.dataset.rev360Theme = next;
           try {
@@ -31,10 +31,12 @@ export function DashboardThemeSelect() {
             // The selection still applies for the current page.
           }
         }}
-      >
-        <option className="bg-slate-900 text-slate-100" value="existing">Dark</option>
-        <option className="bg-slate-900 text-slate-100" value="lavender">Light</option>
-      </select>
-    </label>
+    >
+      {theme === 'lavender' ? <Sun aria-hidden="true" className="h-4 w-4" /> : <Moon aria-hidden="true" className="h-4 w-4" />}
+      <span className="text-[11px] font-semibold">{theme === 'lavender' ? 'Light' : 'Dark'}</span>
+      <span aria-hidden="true" className={`flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors ${theme === 'lavender' ? 'bg-violet-600' : 'bg-slate-600'}`}>
+        <span className={`h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${theme === 'lavender' ? 'translate-x-4' : 'translate-x-0'}`} />
+      </span>
+    </button>
   );
 }
