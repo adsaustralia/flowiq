@@ -36,3 +36,36 @@ func validateCreativeNames(values orderFormValues) error {
 	}
 	return nil
 }
+
+// Assign upload defaults inside the campaign write transaction so concurrent uploads
+// cannot reserve the same creative name.
+func fillUploadedCreativeNames(values *orderFormValues, imageIndexByID map[string]int, newImageIDs []string) {
+	if len(newImageIDs) == 0 {
+		return
+	}
+	if values.CreativeNameAssignments == nil {
+		values.CreativeNameAssignments = make(map[string]string)
+	}
+	namedIDs := make(map[string]bool)
+	for name, id := range values.CreativeNameAssignments {
+		if _, exists := imageIndexByID[id]; !exists {
+			delete(values.CreativeNameAssignments, name)
+			continue
+		}
+		namedIDs[id] = true
+	}
+	number := 1
+	for _, id := range newImageIDs {
+		if namedIDs[id] {
+			continue
+		}
+		for {
+			name := "Creative" + strconv.Itoa(number)
+			number++
+			if _, occupied := values.CreativeNameAssignments[name]; !occupied {
+				values.CreativeNameAssignments[name] = id
+				break
+			}
+		}
+	}
+}

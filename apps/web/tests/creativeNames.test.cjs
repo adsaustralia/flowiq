@@ -9,7 +9,7 @@ const compiled = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../../
 }).outputText;
 const context = { exports: {} };
 vm.runInNewContext(compiled, context);
-const { assignCreativeName, creativeNameValidationError } = context.exports;
+const { assignCreativeName, creativeNameValidationError, fillCreativeNames, reorderCreativeName } = context.exports;
 const values = (assignments) => ({ printImages: [{ id: 'a' }, { id: 'b' }], creativeNameAssignments: assignments });
 
 test('new and partially named artwork block exports and submission', () => {
@@ -57,4 +57,33 @@ test('changing or reselecting a name never mutates artwork records', () => {
   const result = assignCreativeName(campaign.creativeNameAssignments, ['a', 'b'], 'a', 'Creative1');
   assert.equal(creativeNameValidationError(values(result.assignments)), '');
   assert.equal(JSON.stringify(campaign), before);
+});
+
+test('new artwork gets sequential defaults without renaming or refilling existing artwork', () => {
+  const original = { Creative2: 'named', Creative1: 'deleted' };
+  const next = fillCreativeNames(original, ['named', 'cleared', 'page1', 'page2'], ['page1', 'page2', 'page2']);
+  assert.equal(next.Creative1, 'page1');
+  assert.equal(next.Creative2, 'named');
+  assert.equal(next.Creative3, 'page2');
+  assert.equal(Object.values(next).includes('cleared'), false);
+  assert.equal(original.Creative1, 'deleted');
+});
+
+test('swaps two occupied creative names and leaves other assignments alone', () => {
+  const original = { Creative1: 'a', Creative2: 'b', Creative3: 'c' };
+  const result = reorderCreativeName(original, ['a', 'b', 'c'], 'c', 'Creative1', 'swap');
+  assert.equal(result.error, '');
+  assert.deepEqual({ ...result.assignments }, { Creative1: 'c', Creative2: 'b', Creative3: 'a' });
+  assert.equal(original.Creative1, 'a');
+});
+
+test('moves an occupied creative in either direction and shifts the intervening names', () => {
+  const original = { Creative1: 'a', Creative2: 'b', Creative4: 'c', Creative5: 'd' };
+  const ids = ['a', 'b', 'c', 'd'];
+  const earlier = reorderCreativeName(original, ids, 'd', 'Creative1', 'move');
+  assert.equal(earlier.error, '');
+  assert.deepEqual({ ...earlier.assignments }, { Creative1: 'd', Creative2: 'a', Creative4: 'b', Creative5: 'c' });
+  const later = reorderCreativeName(earlier.assignments, ids, 'd', 'Creative5', 'move');
+  assert.deepEqual({ ...later.assignments }, original);
+  assert.match(reorderCreativeName(original, ids, 'b', 'Creative3', 'move').error, /changed/);
 });

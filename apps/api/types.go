@@ -119,26 +119,27 @@ type campaignPrintImage struct {
 
 type orderFormValues struct {
 	// Resolved from the campaign creator at submission time, never from client input.
-	CreatedByDisplayName    string               `json:"-"`
-	CustomerCode            string               `json:"customerCode"`
-	CustomerReference       string               `json:"customerReference"`
-	PurchaseOrderNumber     string               `json:"purchaseOrderNumber"`
-	CampaignName            string               `json:"campaignName"`
-	ClientName              string               `json:"clientName"`
-	JobDescription          string               `json:"jobDescription"`
-	Notes                   string               `json:"notes"`
-	ProductCode             string               `json:"productCode"`
-	Quantity                string               `json:"quantity"`
-	KindName                string               `json:"kindName"`
-	CampaignStartDate       string               `json:"campaignStartDate"`
-	DueDate                 string               `json:"dueDate"`
-	NumberOfWeeks           string               `json:"numberOfWeeks"`
-	PrintImages             []campaignPrintImage `json:"printImages"`
-	SupportingDocuments     []supportingDocument `json:"supportingDocuments,omitempty"`
-	CreativeNameAssignments map[string]string    `json:"creativeNameAssignments,omitempty"`
-	ArtworkCodes            map[string]string    `json:"artworkCodes,omitempty"`
-	CampaignMarkets         []campaignMarket     `json:"campaignMarkets"`
-	Contact                 contactDetails       `json:"contact"`
+	CreatedByDisplayName     string               `json:"-"`
+	CustomerCode             string               `json:"customerCode"`
+	CustomerReference        string               `json:"customerReference"`
+	PurchaseOrderNumber      string               `json:"purchaseOrderNumber"`
+	CampaignName             string               `json:"campaignName"`
+	ClientName               string               `json:"clientName"`
+	JobDescription           string               `json:"jobDescription"`
+	Notes                    string               `json:"notes"`
+	ProductCode              string               `json:"productCode"`
+	Quantity                 string               `json:"quantity"`
+	KindName                 string               `json:"kindName"`
+	CampaignStartDate        string               `json:"campaignStartDate"`
+	DueDate                  string               `json:"dueDate"`
+	NumberOfWeeks            string               `json:"numberOfWeeks"`
+	PrintImages              []campaignPrintImage `json:"printImages"`
+	SupportingDocuments      []supportingDocument `json:"supportingDocuments,omitempty"`
+	CreativeNameAssignments  map[string]string    `json:"creativeNameAssignments,omitempty"`
+	CreativeNamesInitialized bool                 `json:"creativeNamesInitialized,omitempty"`
+	ArtworkCodes             map[string]string    `json:"artworkCodes,omitempty"`
+	CampaignMarkets          []campaignMarket     `json:"campaignMarkets"`
+	Contact                  contactDetails       `json:"contact"`
 }
 
 type supportingDocument struct {

@@ -365,6 +365,7 @@ export type OrderFormValues = {
   printImages: CampaignPrintImage[];
   supportingDocuments?: CampaignSupportingDocument[];
   creativeNameAssignments?: Record<string, string>;
+  creativeNamesInitialized?: boolean;
   artworkCodes?: Record<string, string>;
   campaignMarkets: CampaignMarket[];
   contact: ContactDetails;
