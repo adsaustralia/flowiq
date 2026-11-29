@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import './rev360-theme.css';
+import { initializeDashboardTheme } from '../src/components/dashboardTheme';
 
 export const metadata: Metadata = {
   title: 'ADS Connect',
@@ -14,6 +16,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: initializeDashboardTheme }} />
+      </head>
       <body suppressHydrationWarning>
         <div id="app-root-content">{children}</div>
       </body>
