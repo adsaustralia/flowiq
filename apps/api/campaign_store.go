@@ -717,6 +717,7 @@ func (s *campaignStore) appendCampaignPrintImages(ctx context.Context, user Auth
 	for index, image := range values.PrintImages {
 		imageIndexByID[image.ID] = index
 	}
+	var newImageIDs []string
 	for _, image := range images {
 		if index, exists := imageIndexByID[image.ID]; exists {
 			values.PrintImages[index] = image
@@ -724,7 +725,9 @@ func (s *campaignStore) appendCampaignPrintImages(ctx context.Context, user Auth
 		}
 		imageIndexByID[image.ID] = len(values.PrintImages)
 		values.PrintImages = append(values.PrintImages, image)
+		newImageIDs = append(newImageIDs, image.ID)
 	}
+	fillUploadedCreativeNames(&values, imageIndexByID, newImageIDs)
 
 	nextFormData, err := marshalJSON(values)
 	if err != nil {

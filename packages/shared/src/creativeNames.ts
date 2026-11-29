@@ -31,3 +31,54 @@ export function assignCreativeName(assignments: Record<string, string>, imageIds
   if (name) next[name] = imageId;
   return { assignments: next, error: '' };
 }
+
+/** Fill only the requested artwork IDs, in order, using the first available number. */
+export function fillCreativeNames(
+  assignments: Record<string, string>,
+  imageIds: string[],
+  targetIds: string[],
+): Record<string, string> {
+  const activeIds = new Set(imageIds);
+  const next = Object.fromEntries(Object.entries(assignments).filter(([, id]) => activeIds.has(id)));
+  const namedIds = new Set(Object.values(next));
+  let number = 1;
+  for (const id of targetIds) {
+    if (!activeIds.has(id) || namedIds.has(id)) continue;
+    while (Object.hasOwn(next, `Creative${number}`)) number++;
+    next[`Creative${number++}`] = id;
+    namedIds.add(id);
+  }
+  return next;
+}
+export function reorderCreativeName(
+  assignments: Record<string, string>,
+  imageIds: string[],
+  imageId: string,
+  destination: string,
+  mode: 'swap' | 'move',
+): { assignments: Record<string, string>; error: string } {
+  const activeIds = new Set(imageIds);
+  const names = Object.keys(assignments)
+    .filter((name) => /^Creative[1-9]\d*$/.test(name) &&
+      Number.isSafeInteger(Number(name.slice(8))) && activeIds.has(assignments[name]))
+    .sort((a, b) => Number(a.slice(8)) - Number(b.slice(8)));
+  const source = names.findIndex((name) => assignments[name] === imageId);
+  const target = names.indexOf(destination);
+  if (source < 0 || target < 0 || source === target) {
+    return { assignments, error: 'These creative names have changed. Choose the destination again.' };
+  }
+
+  const next = { ...assignments };
+  if (mode === 'swap') {
+    next[names[source]] = assignments[destination];
+    next[destination] = imageId;
+  } else {
+    const first = Math.min(source, target);
+    const slots = names.slice(first, Math.max(source, target) + 1);
+    const orderedIds = slots.map((name) => assignments[name]);
+    orderedIds.splice(source - first, 1);
+    orderedIds.splice(target - first, 0, imageId);
+    slots.forEach((name, index) => { next[name] = orderedIds[index]; });
+  }
+  return { assignments: next, error: '' };
+}

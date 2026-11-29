@@ -22,6 +22,8 @@ import {
   QuantityBreakdown,
   SheetNameOverrides,
   assignCreativeName,
+  fillCreativeNames,
+  reorderCreativeName,
   creativeNameValidationError,
   createCampaignAsset,
   createCampaignMarket,
@@ -1366,6 +1368,7 @@ export function QuoteBuilderScreen({
   const [confirmingArtworkDelete, setConfirmingArtworkDelete] = useState(false);
   const [artworkDialogError, setArtworkDialogError] = useState('');
   const [creativeNameTargetId, setCreativeNameTargetId] = useState<string | null>(null);
+  const [creativeNameDestination, setCreativeNameDestination] = useState<string | null>(null);
   const [creativeNameSelectionError, setCreativeNameSelectionError] = useState('');
   const [creativeNameSearch, setCreativeNameSearch] = useState('');
   const [artworkAssignmentMarketByImageId, setArtworkAssignmentMarketByImageId] = useState<Record<string, string>>({});
@@ -1475,7 +1478,20 @@ export function QuoteBuilderScreen({
         uploadedImages.forEach((image) => byId.set(image.id, image));
         return Array.from(byId.values());
       };
-      setValues((current) => ({ ...current, printImages: mergeImages(current.printImages) }));
+      setValues((current) => {
+        const existingIds = new Set(current.printImages.map((image) => image.id));
+        const printImages = mergeImages(current.printImages);
+        const newIds = uploadedImages.filter((image) => !existingIds.has(image.id)).map((image) => image.id);
+        return {
+          ...current,
+          printImages,
+          creativeNameAssignments: fillCreativeNames(
+            current.creativeNameAssignments ?? {},
+            printImages.map((image) => image.id),
+            newIds,
+          ),
+        };
+      });
       if (lastPersistedValuesRef.current) {
         try {
           const persistedValues = JSON.parse(lastPersistedValuesRef.current) as OrderFormValues;
@@ -2035,10 +2051,25 @@ export function QuoteBuilderScreen({
       .filter(([name, id]) => /^Creative[1-9]\d*$/.test(name) && values.printImages.some((image) => image.id === id))
       .map(([name]) => name);
     return Array.from(new Set([
-      ...Array.from({ length: Math.max(values.printImages.length, 1) }, (_, index) => `Creative${index + 1}`),
+      ...Array.from({ length: values.printImages.length + 1 }, (_, index) => `Creative${index + 1}`),
       ...savedNames,
     ])).sort((a, b) => Number(a.slice(8)) - Number(b.slice(8)));
   }, [values.printImages, values.creativeNameAssignments]);
+  useEffect(() => {
+    if (loadingCampaign || campaignStatus === 'submitted' || isReadOnlyExportAutomation ||
+        values.creativeNamesInitialized || values.printImages.length === 0) return;
+
+    setValues((current) => {
+      if (current.creativeNamesInitialized || current.printImages.length === 0) return current;
+      const imageIds = current.printImages.map((image) => image.id);
+      return {
+        ...current,
+        creativeNamesInitialized: true,
+        creativeNameAssignments: fillCreativeNames(current.creativeNameAssignments ?? {}, imageIds, imageIds),
+      };
+    });
+  }, [campaignStatus, isReadOnlyExportAutomation, loadingCampaign, values.creativeNamesInitialized, values.printImages.length]);
+
   const creativeNamesError = creativeNameValidationError(values);
   const artworkImageById = useMemo(() => {
     const map = new Map<string, CampaignPrintImage>();
@@ -2836,18 +2867,34 @@ export function QuoteBuilderScreen({
     }
   }
 
-  function selectCreativeName(name: string) {
+  function selectCreativeName(name: string, mode?: 'swap' | 'move') {
     if (isSubmittedCampaign || !creativeNameTargetId) return;
-    const result = assignCreativeName(values.creativeNameAssignments ?? {}, values.printImages.map((image) => image.id), creativeNameTargetId, name);
+    const destinationId = resolvedCreativeNameAssignments[name];
+    const sourceName = creativeNameByImageId.get(creativeNameTargetId);
+    if (!mode && sourceName && destinationId && destinationId !== creativeNameTargetId) {
+      setCreativeNameSelectionError('');
+      setCreativeNameDestination(name);
+      return;
+    }
+    const update = (current: OrderFormValues) => {
+      const assignments = current.creativeNameAssignments ?? {};
+      const imageIds = current.printImages.map((image) => image.id);
+      return mode
+        ? reorderCreativeName(assignments, imageIds, creativeNameTargetId, name, mode)
+        : assignCreativeName(assignments, imageIds, creativeNameTargetId, name);
+    };
+    const result = update(values);
     if (result.error) {
       setCreativeNameSelectionError(result.error);
+      setCreativeNameDestination(null);
       return;
     }
     setValues((current) => {
-      const latest = assignCreativeName(current.creativeNameAssignments ?? {}, current.printImages.map((image) => image.id), creativeNameTargetId, name);
+      const latest = update(current);
       return latest.error ? current : { ...current, creativeNameAssignments: latest.assignments };
     });
     setCreativeNameSelectionError('');
+    setCreativeNameDestination(null);
     setCreativeNameTargetId(null);
   }
 
@@ -7981,7 +8028,18 @@ export function QuoteBuilderScreen({
               </div>
             ) : null}
             {creativeNamesError ? (
-              <p className="rounded-md border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-100">{creativeNamesError}</p>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
+                <p>{creativeNamesError}</p>
+                {values.printImages.length > 0 &&
+                values.printImages.some((image) => !Object.values(values.creativeNameAssignments ?? {}).includes(image.id)) && (
+                  <Button type="button" size="sm" variant="outline" onClick={() => setValues((current) => {
+                    const imageIds = current.printImages.map((image) => image.id);
+                    return { ...current, creativeNameAssignments: fillCreativeNames(current.creativeNameAssignments ?? {}, imageIds, imageIds) };
+                  })}>
+                    Name unnamed artwork
+                  </Button>
+                )}
+              </div>
             ) : null}
             {isSubCampaign ? (
               <div className="rounded-md border border-sky-400/30 bg-sky-500/10 px-3 py-2 text-sm font-medium text-sky-100">
@@ -8014,7 +8072,7 @@ export function QuoteBuilderScreen({
                                 aria-haspopup="dialog"
                                 className="mt-1 w-full justify-between"
                                 disabled={isSubmittedCampaign}
-                                onClick={() => { setCreativeNameTargetId(mappedImageId); setCreativeNameSelectionError(''); setCreativeNameSearch(''); }}
+                                onClick={() => { setCreativeNameTargetId(mappedImageId); setCreativeNameDestination(null); setCreativeNameSelectionError(''); setCreativeNameSearch(''); }}
                                 type="button"
                                 variant="outline"
                               >
@@ -8160,16 +8218,35 @@ export function QuoteBuilderScreen({
             <DialogTitle>Select creative name</DialogTitle>
             <DialogDescription>{artworkImageById.get(creativeNameTargetId || '')?.fileName}</DialogDescription>
           </DialogHeader>
-          <Input aria-label="Search creative names" placeholder="Search creative names" value={creativeNameSearch} onChange={(event) => setCreativeNameSearch(event.target.value)} />
-          {creativeNameSelectionError ? <p role="alert" className="rounded-md border border-amber-400/40 bg-amber-500/10 p-3 text-sm text-amber-100">{creativeNameSelectionError}</p> : null}
-          <div className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto">
-            {creativeNames.filter((name) => name.toLowerCase().includes(creativeNameSearch.toLowerCase().trim())).map((name) => (
-              <Button key={name} type="button" variant="outline" disabled={isSubmittedCampaign} onClick={() => selectCreativeName(name)}>
-                {name}{resolvedCreativeNameAssignments[name] && resolvedCreativeNameAssignments[name] !== creativeNameTargetId ? ' (chosen)' : ''}
-              </Button>
-            ))}
-          </div>
-          <Button type="button" variant="outline" disabled={isSubmittedCampaign} onClick={() => selectCreativeName('')}>Clear creative name</Button>
+          {creativeNameSelectionError ? <p role="alert" className="rounded-md border border-amber-400/40 bg-amber-500/10 p-3 text-sm text-amber-200">{creativeNameSelectionError}</p> : null}
+          {creativeNameDestination ? (
+            <div className="space-y-3">
+              <p className="text-sm text-slate-200">
+                {creativeNameByImageId.get(creativeNameTargetId || '')} — {artworkImageById.get(creativeNameTargetId || '')?.fileName}
+              </p>
+              <p className="text-sm text-slate-200">
+                {creativeNameDestination} — {artworkImageById.get(resolvedCreativeNameAssignments[creativeNameDestination])?.fileName}
+              </p>
+              <p className="text-sm text-slate-400">Swap these two names, or move the selected artwork and shift the creatives between them.</p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" onClick={() => setCreativeNameDestination(null)}>Back</Button>
+                <Button type="button" variant="outline" disabled={isSubmittedCampaign} onClick={() => selectCreativeName(creativeNameDestination, 'swap')}>Swap names</Button>
+                <Button type="button" disabled={isSubmittedCampaign} onClick={() => selectCreativeName(creativeNameDestination, 'move')}>Move to position</Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <Input aria-label="Search creative names" placeholder="Search creative names" value={creativeNameSearch} onChange={(event) => setCreativeNameSearch(event.target.value)} />
+              <div className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto">
+                {creativeNames.filter((name) => name.toLowerCase().includes(creativeNameSearch.toLowerCase().trim())).map((name) => (
+                  <Button key={name} type="button" variant="outline" disabled={isSubmittedCampaign} onClick={() => selectCreativeName(name)}>
+                    {name}{resolvedCreativeNameAssignments[name] && resolvedCreativeNameAssignments[name] !== creativeNameTargetId ? ' (chosen)' : ''}
+                  </Button>
+                ))}
+              </div>
+              <Button type="button" variant="outline" disabled={isSubmittedCampaign} onClick={() => selectCreativeName('')}>Clear creative name</Button>
+            </>
+          )}
         </DialogContent>
       </Dialog>
 
