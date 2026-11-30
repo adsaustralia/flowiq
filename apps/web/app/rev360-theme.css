@@ -46,16 +46,16 @@ html[data-rev360-theme="lavender"]:has(.rev360-workspace) {
   color-scheme: light;
 
   & body {
-    --rev360-canvas: #f3eff9;
-    --rev360-surface: #fbf9fd;
-    --rev360-border: #ded6e9;
+    --rev360-canvas: #f4f1fa;
+    --rev360-surface: #fdfbff;
+    --rev360-border: #e2dbea;
     --rev360-accent-border: #d4c3ef;
     --rev360-ink: #251e36;
     --rev360-muted: #554966;
     --rev360-accent: #5526c8;
     --rev360-hover: #ede4fa;
-    --rev360-schedule-surface: #f9f5fd;
-    --rev360-schedule-header: #e8dff5;
+    --rev360-schedule-surface: #f8f5fc;
+    --rev360-schedule-header: #eae1f8;
     --primary-500: var(--rev360-accent);
     --primary-500-rgb: 85, 38, 200;
     --primary-400: #6737d5;
@@ -70,7 +70,7 @@ html[data-rev360-theme="lavender"]:has(.rev360-workspace) {
     --color-slate-600: #aa9ab9;
     --color-slate-700: #d5c9e4;
     --color-slate-800: #ebe3f4;
-    --color-slate-900: #f9f5fd;
+    --color-slate-900: #f8f5fc;
     --color-slate-950: #fdfbff;
     --color-violet-100: #422079;
     --color-violet-200: #502491;
@@ -116,14 +116,14 @@ html[data-rev360-theme="lavender"]:has(.rev360-workspace) {
   }
 
   & .rev360-market-banner {
-    background: linear-gradient(100deg, #e9dcfa, #f7efff);
+    background: linear-gradient(100deg, #eae1f8, #f8f5fc);
     border-start-start-radius: inherit;
     border-start-end-radius: inherit;
     border-color: var(--rev360-accent-border);
   }
 
   & .rev360-market-name {
-    background: #e0cdf8;
+    background: #ece1fa;
     border-color: #c9aaf1;
   }
 
@@ -207,7 +207,7 @@ html[data-rev360-theme="lavender"]:has(.rev360-workspace) {
     }
 
     & tbody > tr:nth-child(even) {
-      background-color: #f6f1fb;
+      background-color: #f8f5fc;
     }
 
     & tbody > tr:hover {
@@ -263,7 +263,7 @@ html[data-rev360-theme="lavender"]:has(.rev360-workspace) {
 
 [data-rev360-theme="lavender"] .rev360-workspace {
   & .rev360-sidebar {
-    background: var(--rev360-surface);
+    background: #fcfbff;
     border-color: var(--rev360-border);
   }
 
@@ -302,7 +302,7 @@ html[data-rev360-theme="lavender"]:has(.rev360-workspace) {
   }
 
   & .rev360-hero {
-    background: linear-gradient(105deg, #faf7fd, #ebe2fa);
+    background: linear-gradient(105deg, #fbf9ff, #ece3fc);
     border-color: var(--rev360-accent-border);
     box-shadow: none;
   }
@@ -368,8 +368,19 @@ html[data-rev360-theme="lavender"]:has(.rev360-workspace) {
       stop-color: var(--rev360-accent);
     }
 
-    & :is(circle[cx="90"], path[stroke="#38BDF8"], text[x="52"]) {
-      display: none;
+    & .rev360-market-map-disc {
+      fill: var(--rev360-surface);
+      fill-opacity: 1;
+      stroke: var(--rev360-accent-border);
+    }
+
+    & .rev360-market-map path {
+      stroke: var(--rev360-accent);
+      stroke-opacity: 1;
+    }
+
+    & .rev360-market-map-centre {
+      fill-opacity: 0.25;
     }
   }
 
@@ -385,18 +396,18 @@ html[data-rev360-theme="lavender"]:has(.rev360-workspace) {
 
   & .campaign-dashboard-table {
     & th {
-      background: #e8dff5;
+      background: var(--rev360-schedule-header);
       border-color: var(--rev360-border);
       color: var(--rev360-ink);
     }
 
     & tbody tr {
-      background: var(--rev360-surface);
+      background: #fffeff;
       border-top-color: var(--rev360-border);
     }
 
     & tbody tr:nth-child(even) {
-      background: #f6f1fb;
+      background: #f8f5fc;
     }
 
     & tbody tr:hover {
@@ -441,6 +452,7 @@ html[data-rev360-theme="lavender"]:has(.rev360-workspace) {
       color: #15533e;
     }
   }
+
   & .campaign-column-resize {
     border-color: var(--rev360-border);
   }
