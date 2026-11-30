@@ -89,10 +89,12 @@ function WorkflowIllustration() {
         <path d="M162 74 C214 74, 206 124, 236 134" stroke="url(#flowLine)" strokeWidth="2.4" />
         <path d="M374 156 C426 168, 430 214, 434 224" stroke="url(#flowLine)" strokeWidth="2.4" />
 
-        <circle cx="90" cy="212" fill="#161231" r="46" stroke="rgba(255,255,255,0.1)" />
-        <path d="M66 212 L90 188 L114 212 L90 236 Z" stroke="#38BDF8" strokeOpacity="0.75" strokeWidth="1.6" />
-        <circle cx="90" cy="212" fill="var(--primary-500)" fillOpacity="0.18" r="12" />
-        <text fill="#9CA3AF" fontFamily="Inter, Geist, sans-serif" fontSize="10" x="52" y="272">Market map</text>
+        <g className="rev360-market-map">
+          <circle className="rev360-market-map-disc" cx="90" cy="212" fill="#161231" r="46" stroke="rgba(255,255,255,0.1)" />
+          <path d="M66 212 L90 188 L114 212 L90 236 Z" stroke="#38BDF8" strokeOpacity="0.75" strokeWidth="1.6" />
+          <circle className="rev360-market-map-centre" cx="90" cy="212" fill="var(--primary-500)" fillOpacity="0.18" r="12" />
+          <text fill="#9CA3AF" fontFamily="Inter, Geist, sans-serif" fontSize="10" x="52" y="272">Market map</text>
+        </g>
       </svg>
     </div>
   );
@@ -396,13 +398,15 @@ export function CampaignLandingScreen({ onOpenCampaign, selectedTenantId, initia
               <div className="mb-4 w-fit max-w-full">
                 <svg aria-hidden="true" className="pointer-events-none absolute" height="0" width="0">
                   <defs>
-                    <filter id="rev360-dark-wordmark" colorInterpolationFilters="sRGB">
-                      {/* Select the white lettering by its green channel, leaving the purple brush intact. */}
-                      <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 4 0 0 -3" />
-                      <feComposite in2="SourceAlpha" operator="in" result="lettering" />
-                      <feFlood floodColor="#202020" />
-                      <feComposite in2="lettering" operator="in" />
-                      <feComposite in2="SourceGraphic" operator="over" />
+                    <filter id="rev360-dark-wordmark" x="0" y="0" width="1" height="1" primitiveUnits="objectBoundingBox" colorInterpolationFilters="sRGB">
+                      {/* The source asset has a transparent gap at 65% between the letters and the swoosh. */}
+                      <feFlood x="0" y="0" width="1" height="0.65" floodColor="#202020" result="lettering" />
+                      <feFlood x="0" y="0.65" width="1" height="0.35" floodColor="#6935ff" result="swoosh" />
+                      <feMerge>
+                        <feMergeNode in="lettering" />
+                        <feMergeNode in="swoosh" />
+                      </feMerge>
+                      <feComposite in2="SourceAlpha" operator="in" />
                     </filter>
                   </defs>
                 </svg>
