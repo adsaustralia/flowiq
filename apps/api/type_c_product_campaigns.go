@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -31,9 +33,10 @@ type productQuoteLine struct {
 	ArtworkWarnings [][]string `json:"artworkWarnings"`
 }
 type productQuote struct {
-	Lines      []productQuoteLine `json:"lines"`
-	TotalCents int64              `json:"totalCents"`
-	Ready      bool               `json:"ready"`
+	Fingerprint string             `json:"fingerprint"`
+	Lines       []productQuoteLine `json:"lines"`
+	TotalCents  int64              `json:"totalCents"`
+	Ready       bool               `json:"ready"`
 }
 type productCampaign struct {
 	ID           string                `json:"id"`
@@ -110,7 +113,14 @@ func productQuoteFor(lines []productCampaignLine, catalogue map[string]catalogue
 		}
 		quote.Lines = append(quote.Lines, line)
 	}
+	quote.Fingerprint = productQuoteFingerprint(quote)
 	return quote, nil
+}
+
+func productQuoteFingerprint(quote productQuote) string {
+	quote.Fingerprint = ""
+	data, _ := json.Marshal(quote)
+	return fmt.Sprintf("%x", sha256.Sum256(data))
 }
 
 func checkProductArtwork(product productSpec, page productArtworkPage) []string {
@@ -207,12 +217,13 @@ func (a *app) handleProductCampaigns(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	var payload struct {
-		Name         string                `json:"name"`
-		Reference    string                `json:"reference"`
-		DeliveryDate string                `json:"deliveryDate"`
-		Lines        []productCampaignLine `json:"lines"`
-		Revision     int                   `json:"revision"`
-		Submit       bool                  `json:"submit"`
+		Name             string                `json:"name"`
+		Reference        string                `json:"reference"`
+		DeliveryDate     string                `json:"deliveryDate"`
+		Lines            []productCampaignLine `json:"lines"`
+		Revision         int                   `json:"revision"`
+		Submit           bool                  `json:"submit"`
+		QuoteFingerprint string                `json:"quoteFingerprint"`
 	}
 	if decodeJSONBody(r, &payload) != nil {
 		productError(w, 400, "Invalid campaign")
@@ -248,6 +259,10 @@ func (a *app) handleProductCampaigns(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		status = "submitted"
+		if payload.QuoteFingerprint == "" || payload.QuoteFingerprint != quote.Fingerprint {
+			productError(w, 409, "Quote changed. Review the updated quote and submit again.")
+			return
+		}
 	}
 	var saved productCampaign
 	if id == "" {

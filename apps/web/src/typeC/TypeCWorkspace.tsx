@@ -42,6 +42,7 @@ export function TypeCWorkspace({ tenant, tenants, view, campaignId, onNavigate, 
   const [notice, setNotice] = useState('');
   const [productSettings, setProductSettings] = useState(false);
   const [productDirty, setProductDirty] = useState(false);
+  const [productBusy, setProductBusy] = useState(false);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [campaignName, setCampaignName] = useState('');
@@ -115,7 +116,7 @@ export function TypeCWorkspace({ tenant, tenants, view, campaignId, onNavigate, 
   }
 
   function leaveCampaign(action: () => void) {
-    if (busy) return;
+    if (busy || productBusy) return;
     if (((excelEditor && dirty) || (productEditor && productDirty)) && !window.confirm('Leave this campaign with unsaved changes?')) return;
     action();
   }
@@ -242,8 +243,8 @@ export function TypeCWorkspace({ tenant, tenants, view, campaignId, onNavigate, 
           {error ? <div role="alert" className="rounded-md border border-rose-400/40 bg-rose-500/10 p-3 text-sm text-rose-200">{error}</div> : null}
           {notice ? <div role="status" className="rounded-md border border-emerald-400/30 bg-emerald-500/10 p-3 text-sm text-emerald-200">{notice}</div> : null}
           {dashboard ? <TypeCDashboard onCreateProducts={() => onNavigate('quote', 'product:new')} tenantSelector={tenantSelector} campaigns={campaigns} loading={loading} busy={busy} onCreate={createCampaign} onOpen={id => { setCampaign(null); setFile(null); setPreview(null); setDirty(false); setLoading(true); setError(''); setNotice(''); onNavigate('quote', id); }} onDownload={saved => void downloadCampaign(saved)} /> : productEditor ? <>
-            <div><Button type="button" variant="secondary" onClick={() => leaveCampaign(() => onNavigate('landing'))}><ArrowLeft className="h-4 w-4" />Dashboard</Button></div>
-            <TypeCProductCampaign key={campaignId} campaignId={productId} query={query} onDirtyChange={setProductDirty} onSaved={id => onNavigate('quote', 'product:' + id)} />
+            <div><Button type="button" variant="secondary" disabled={productBusy} onClick={() => leaveCampaign(() => onNavigate('landing'))}><ArrowLeft className="h-4 w-4" />Dashboard</Button></div>
+            <TypeCProductCampaign key={campaignId} campaignId={productId} query={query} onDirtyChange={setProductDirty} onBusyChange={setProductBusy} onSaved={id => onNavigate('quote', 'product:' + id)} />
           </> : excelEditor && (loading || (openingCampaign && !error)) ? <div role="status" className="flex items-center gap-2 p-6"><LoaderCircle className="h-5 w-5 animate-spin" />Loading campaign...</div> : openingCampaign ? null : settings ? <>
             <div className="flex flex-wrap gap-2" aria-label="FUSION settings">
               <Button type="button" variant="outline" aria-pressed={productSettings} disabled={busy} onClick={() => setProductSettings(true)}>Product Catalogue</Button>

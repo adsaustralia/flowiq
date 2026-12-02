@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@flowiq/ui';
 import { apiFetchJson, getApiAuthToken } from '../services/apiClient';
 import { buildApiUrl } from '../services/apiBase';
@@ -7,8 +7,8 @@ import { currency, dimensions, ProductArtwork, ProductCampaign, productField, Pr
 const newKind = (number: number): ProductKind => ({ name: `Kind ${number}`, quantity: 1, artwork: '' });
 const localError = (error: unknown) => error instanceof Error ? error.message : 'The request failed. Try again.';
 
-export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange }: {
-  campaignId: string | null; query: string; onSaved: (id: string) => void; onDirtyChange: (dirty: boolean) => void;
+export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange, onBusyChange }: {
+  campaignId: string | null; query: string; onSaved: (id: string) => void; onDirtyChange: (dirty: boolean) => void; onBusyChange: (busy: boolean) => void;
 }) {
   const [campaign, setCampaign] = useState<ProductCampaign | null>(null);
   const [name, setName] = useState('');
@@ -26,6 +26,15 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
   const [notice, setNotice] = useState('');
   const [pdf, setPDF] = useState<{ url: string; page: number } | null>(null);
   const [original, setOriginal] = useState('');
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  useEffect(() => {
+    onBusyChange(busy);
+    return () => onBusyChange(false);
+  }, [busy, onBusyChange]);
   const readOnly = campaign?.status === 'submitted';
   const route = '/api/type-c/product-campaigns' + (campaignId ? '/' + encodeURIComponent(campaignId) : '');
 
@@ -90,18 +99,33 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
   }
 
   async function save(submit = false) {
+    if (busy || (submit && !quote?.fingerprint)) return;
     setBusy(true); setError(''); setNotice('');
     try {
       const { campaign: saved } = await apiFetchJson<{ campaign: ProductCampaign }>(route + query, {
         method: campaignId ? 'PUT' : 'POST',
-        body: JSON.stringify({ name, reference, deliveryDate, lines, revision: campaign?.revision, submit }),
+        body: JSON.stringify({ name, reference, deliveryDate, lines, revision: campaign?.revision, submit, quoteFingerprint: submit ? quote?.fingerprint : undefined }),
       });
+      if (!mounted.current) return;
       apply(saved);
       onDirtyChange(false);
       if (!campaignId) onSaved(saved.id);
       else setNotice(submit ? 'Submitted for ADS review.' : 'Campaign saved.');
-    } catch (error) { setError(localError(error)); }
-    finally { setBusy(false); }
+    } catch (error) {
+      if (!mounted.current) return;
+      setError(localError(error));
+      if (submit) {
+        // Invalidate the displayed quote until a fresh one can be reviewed.
+        setPreview(undefined);
+        try {
+          const refreshed = await apiFetchJson<ProductQuote>(route + '/quote' + query, { method: 'POST', body: quoteBody });
+          if (mounted.current) setPreview({ key: quoteKey, quote: refreshed });
+        } catch (refreshError) {
+          if (mounted.current) setPreview({ key: quoteKey, error: localError(refreshError) });
+        }
+      }
+    }
+    finally { if (mounted.current) setBusy(false); }
   }
 
   async function upload(files: File[]) {
@@ -204,7 +228,7 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
           </div>
           {!readOnly && <div className="flex flex-wrap gap-2">
             <Button type="submit" variant="secondary">Save campaign</Button>
-            <Button type="button" className="fusion-primary" disabled={!campaignId || !quote?.ready || !deliveryDate || !name.trim()} onClick={() => void save(true)}>Submit for ADS review</Button>
+            <Button type="button" className="fusion-primary" disabled={!campaignId || !quote?.ready || !quote.fingerprint || !deliveryDate || !name.trim()} onClick={() => void save(true)}>Submit for ADS review</Button>
           </div>}
         </div>
       </fieldset>

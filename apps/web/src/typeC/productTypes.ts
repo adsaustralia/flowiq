@@ -10,6 +10,7 @@ export type CatalogueProduct = ProductSpec & { pricing: ProductPricing | null };
 export type ProductKind = { name: string; quantity: number; artwork: string };
 export type ProductLine = { productId: string; multipleKinds: boolean; kinds: ProductKind[] };
 export type ProductQuote = {
+  fingerprint: string;
   lines: (ProductSpec & { quantity: number; cents: number | null; issue?: string; artworkWarnings: (string[] | null)[] })[];
   totalCents: number; ready: boolean;
 };

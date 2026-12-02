@@ -46,6 +46,28 @@ func TestProductPricing(t *testing.T) {
 	}
 }
 
+func TestProductQuoteFingerprint(t *testing.T) {
+	cents := int64(5000)
+	quote := productQuote{Ready: true, TotalCents: cents, Lines: []productQuoteLine{{
+		productSpec: productSpec{ID: "product", Name: "Decal", Width: 300, Height: 300, Sides: "SS"},
+		Quantity:    8, Cents: &cents,
+	}}}
+	original := productQuoteFingerprint(quote)
+	quote.Fingerprint = original
+	if productQuoteFingerprint(quote) != original {
+		t.Fatal("fingerprint depends on its own value")
+	}
+	quote.TotalCents++
+	if productQuoteFingerprint(quote) == original {
+		t.Fatal("price change did not invalidate quote")
+	}
+	quote.TotalCents--
+	quote.Lines[0].Width++
+	if productQuoteFingerprint(quote) == original {
+		t.Fatal("specification change did not invalidate quote")
+	}
+}
+
 func testTypeCProductCampaigns(t *testing.T, request func(string, string, string, any, bool) *httptest.ResponseRecorder, tenant string) {
 	const base = "/api/type-c/"
 	query := "?tenantId=" + tenant
@@ -112,6 +134,41 @@ func testTypeCProductCampaigns(t *testing.T, request func(string, string, string
 	draft["revision"], draft["submit"] = saved.Campaign.Revision, true
 	ok(request("user", "PUT", route, draft, false), 400, nil)
 
+	t.Run("submission requires the displayed quote", func(t *testing.T) {
+		var service catalogueProduct
+		for _, product := range seeded.Products {
+			if product.Service {
+				service = product
+				break
+			}
+		}
+		service.Pricing = &productPricing{Method: "item", RateCents: 5000}
+		ok(request("super_admin", "PUT", base+"catalogue"+query, service, false), 200, nil)
+		serviceLines := []productCampaignLine{{ProductID: service.ID, Kinds: []productKind{{Quantity: 1}}}}
+		payload := map[string]any{"name": "Quote acceptance", "deliveryDate": "2027-01-04", "lines": serviceLines}
+		var created struct{ Campaign productCampaign }
+		ok(request("user", "POST", base+"product-campaigns", payload, false), 200, &created)
+		endpoint := base + "product-campaigns/" + created.Campaign.ID
+		payload["submit"], payload["revision"] = true, created.Campaign.Revision
+		ok(request("user", "PUT", endpoint, payload, false), 409, nil)
+		payload["quoteFingerprint"] = created.Campaign.Quote.Fingerprint
+		service.Pricing.RateCents = 7500
+		ok(request("super_admin", "PUT", base+"catalogue"+query, service, false), 200, nil)
+		ok(request("user", "PUT", endpoint, payload, false), 409, nil)
+		var unchanged struct{ Campaign productCampaign }
+		ok(request("user", "GET", endpoint, nil, false), 200, &unchanged)
+		if unchanged.Campaign.Status != "draft" || unchanged.Campaign.Revision != created.Campaign.Revision || unchanged.Campaign.Quote.TotalCents != 5000 {
+			t.Fatalf("rejected submission changed campaign: %+v", unchanged.Campaign)
+		}
+		var refreshed productQuote
+		ok(request("user", "POST", endpoint+"/quote", map[string]any{"lines": serviceLines}, false), 200, &refreshed)
+		payload["quoteFingerprint"] = refreshed.Fingerprint
+		ok(request("user", "PUT", endpoint, payload, false), 200, &created)
+		if created.Campaign.Status != "submitted" || created.Campaign.Quote.TotalCents != 7500 {
+			t.Fatalf("updated quote was not submitted: %+v", created.Campaign)
+		}
+	})
+
 	t.Run("multi-page artwork and locked quote", func(t *testing.T) {
 		if _, err := exec.LookPath("pdfinfo"); err != nil {
 			t.Skip("Poppler pdfinfo is unavailable")
@@ -136,6 +193,9 @@ func testTypeCProductCampaigns(t *testing.T, request func(string, string, string
 		lines[0].Kinds[0].Artwork = firstID + ":1"
 		lines[0].Kinds[1].Artwork = firstID + ":2"
 		draft["lines"] = lines
+		var displayed productQuote
+		ok(request("user", "POST", route+"/quote", map[string]any{"lines": lines}, false), 200, &displayed)
+		draft["quoteFingerprint"] = displayed.Fingerprint
 		ok(request("user", "PUT", route, draft, false), 200, &saved)
 		if saved.Campaign.Status != "submitted" || saved.Campaign.Quote.TotalCents != 5000 {
 			t.Fatalf("bad submitted quote: %+v", saved.Campaign)
