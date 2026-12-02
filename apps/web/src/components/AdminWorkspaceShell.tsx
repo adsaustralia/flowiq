@@ -1,6 +1,6 @@
 import { createContext, useContext, ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, Building2, ChevronRight, CircleDollarSign, Database, Home, LogOut, MapPin, Settings, Truck, Users } from 'lucide-react';
+import { ArrowLeft, Building2, Check, ChevronRight, CircleDollarSign, Database, Home, LogOut, MapPin, Settings, Truck, Users } from 'lucide-react';
 import { cn } from '@flowiq/ui';
 import { NavigationLink, navigationUrl } from './NavigationLink';
 import { useAuth } from '../context/AuthContext';
@@ -303,14 +303,13 @@ export function AdminWorkspaceShell({
                     </NavigationLink>
                   )}
                   {item.menuItems && settingsMenuOpen ? (
-                    <div className="absolute left-full top-0 z-40 ml-2 w-56 rounded-md border border-slate-300 bg-slate-100 p-1 shadow-[0_16px_40px_rgba(0,0,0,0.45)]">
+                    <div className="rev360-settings-menu absolute left-full top-0 z-40 ml-3 w-60 p-1.5" aria-label="Settings pages">
+                      <p className="rev360-settings-menu-heading px-3 pb-2 pt-2 text-xs font-semibold">Settings</p>
                       {item.menuItems.map((menuItem) => (
                         <NavigationLink
                           key={menuItem.label}
-                          className={cn(
-                            'flex w-full items-center rounded-md px-3 py-2 text-left text-sm font-semibold transition',
-                            menuItem.active ? 'bg-violet-600 text-white' : 'text-slate-900 hover:bg-violet-100 hover:text-violet-950',
-                          )}
+                          className="rev360-settings-menu-item flex min-h-10 w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-sm font-medium transition-colors"
+                          data-active={menuItem.active || undefined}
                           href={navigationUrl(menuItem.id)}
                           aria-current={menuItem.active ? 'page' : undefined}
                           onNavigate={() => {
@@ -318,7 +317,8 @@ export function AdminWorkspaceShell({
                             menuItem.onClick();
                           }}
                         >
-                          {menuItem.label}
+                          <span>{menuItem.label}</span>
+                          {menuItem.active && <Check className="h-4 w-4 shrink-0" aria-hidden="true" />}
                         </NavigationLink>
                       ))}
                     </div>

@@ -1,3 +1,36 @@
+/* Sidebar flyouts use surface colours directly; slate/violet utilities are
+   remapped by the light theme and can invert menu contrast. */
+.rev360-settings-menu {
+  background: var(--rev360-surface, #171321);
+  border: 1px solid var(--rev360-border, #43384f);
+  border-radius: 0.75rem;
+  color: var(--rev360-ink, #f5f1fa);
+  box-shadow: 0 8px 28px rgb(35 20 55 / 0.16), 0 2px 6px rgb(35 20 55 / 0.08);
+}
+
+.rev360-settings-menu-heading {
+  color: var(--rev360-muted, #b9adc9);
+}
+
+.rev360-settings-menu-item {
+  color: var(--rev360-ink, #f5f1fa);
+}
+
+.rev360-settings-menu-item:hover,
+.rev360-settings-menu-item[data-active] {
+  background: var(--rev360-hover, #352747);
+  color: var(--rev360-accent, #d6bdff);
+}
+
+.rev360-settings-menu-item[data-active] {
+  font-weight: 600;
+}
+
+.rev360-settings-menu-item:focus-visible {
+  outline: 2px solid var(--rev360-accent, #d6bdff);
+  outline-offset: -2px;
+}
+
 /* Both dashboard themes share the same typography. */
 .rev360-workspace:has(.rev360-dashboard) {
   font-family: Arial, Helvetica, sans-serif;
