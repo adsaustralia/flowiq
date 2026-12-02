@@ -97,7 +97,8 @@ func TestTypeCPostgresIsolation(t *testing.T) {
 		var body bytes.Buffer
 		contentType := "application/json"
 		fields, multipartFields := payload.(map[string]string)
-		if upload || multipartFields {
+		pdf, pdfUpload := payload.(productTestPDF)
+		if upload || multipartFields || pdfUpload {
 			mw := multipart.NewWriter(&body)
 			if upload {
 				part, e := mw.CreateFormFile("file", "campaign.xlsx")
@@ -105,6 +106,15 @@ func TestTypeCPostgresIsolation(t *testing.T) {
 					t.Fatal(e)
 				}
 				_, _ = part.Write(typeCTestWorkbook(t))
+			}
+			if pdfUpload {
+				part, e := mw.CreateFormFile("file", "artwork.pdf")
+				if e != nil {
+					t.Fatal(e)
+				}
+				if _, e := part.Write(pdf); e != nil {
+					t.Fatal(e)
+				}
 			}
 			for key, value := range fields {
 				if err := mw.WriteField(key, value); err != nil {
@@ -129,6 +139,7 @@ func TestTypeCPostgresIsolation(t *testing.T) {
 		api.routes().ServeHTTP(rec, req)
 		return rec
 	}
+	t.Run("product catalogue", func(t *testing.T) { testTypeCProductCampaigns(t, request, tenants["C"].ID) })
 	for _, who := range []string{"A", "B"} {
 		for _, endpoint := range []string{"rates", "preview", "export", "campaigns"} {
 			method := "GET"

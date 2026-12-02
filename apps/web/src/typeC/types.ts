@@ -5,6 +5,8 @@ export type Campaign = {
   id: string;
   name: string;
   fileName: string;
+  workflow?: 'product';
+  status?: 'draft' | 'submitted';
   createdBy: string;
   createdAt: string;
   updatedAt: string;

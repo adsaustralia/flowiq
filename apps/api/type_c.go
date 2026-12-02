@@ -22,6 +22,20 @@ type typeCStockRate struct {
 }
 
 func (a *app) registerTypeCRoutes(mux *http.ServeMux) {
+	for _, method := range []string{"GET", "PUT", "POST"} {
+		mux.Handle(method+" /api/type-c/catalogue", a.withAuth(a.requireRoles(http.HandlerFunc(a.handleProductCatalogue), "super_admin")))
+	}
+	mux.Handle("POST /api/type-c/catalogue/test-price", a.withAuth(a.requireRoles(http.HandlerFunc(a.handleCatalogueTestPrice), "super_admin")))
+	mux.Handle("GET /api/type-c/products", a.withAuth(http.HandlerFunc(a.handleProductSpecs)))
+	mux.Handle("GET /api/type-c/product-campaigns", a.withAuth(http.HandlerFunc(a.handleProductCampaigns)))
+	mux.Handle("POST /api/type-c/product-campaigns", a.withAuth(http.HandlerFunc(a.handleProductCampaigns)))
+	mux.Handle("GET /api/type-c/product-campaigns/{campaignId}", a.withAuth(http.HandlerFunc(a.handleProductCampaigns)))
+	mux.Handle("PUT /api/type-c/product-campaigns/{campaignId}", a.withAuth(http.HandlerFunc(a.handleProductCampaigns)))
+	mux.Handle("POST /api/type-c/product-campaigns/quote", a.withAuth(http.HandlerFunc(a.handleProductQuote)))
+	mux.Handle("POST /api/type-c/product-campaigns/{campaignId}/quote", a.withAuth(http.HandlerFunc(a.handleProductQuote)))
+	mux.Handle("GET /api/type-c/product-campaigns/{campaignId}/artwork", a.withAuth(http.HandlerFunc(a.handleProductArtwork)))
+	mux.Handle("POST /api/type-c/product-campaigns/{campaignId}/artwork", a.withAuth(http.HandlerFunc(a.handleProductArtwork)))
+	mux.Handle("GET /api/type-c/product-campaigns/{campaignId}/artwork/{fileId}", a.withAuth(http.HandlerFunc(a.handleProductArtwork)))
 	mux.Handle("GET /api/type-c/campaigns", a.withAuth(http.HandlerFunc(a.handleTypeCCampaigns)))
 	mux.Handle("POST /api/type-c/campaigns", a.withAuth(http.HandlerFunc(a.handleTypeCCampaigns)))
 	mux.Handle("GET /api/type-c/campaigns/{campaignId}", a.withAuth(http.HandlerFunc(a.handleTypeCCampaigns)))

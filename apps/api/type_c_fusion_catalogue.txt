@@ -1,0 +1,55 @@
+FL Rectangular Pedestal Top 1219 x 609
+FL Square Solid Pedestal Sides 609x609
+FL 0.38mm PVC SS 662.5 x 585
+FL 2 Way Header DS 657 x 222
+FL 4 W Header Rectangle Roller Bk Headers SS 431x278
+FL Access Cap 2 Way Sign DS 657 x 222
+FL Alu Banners DS 800 x 1700
+FL App Hang Rack Graphics DS 270 x 1365
+FL Apparel Capacity Topper DS 278 x 278
+FL Arsenal 4 Way Headers DS 210 x 297
+FL Arsenal Frame Banners DS 1100 x 2218
+FL Double Fwd S Talker 245 x 30
+FL Drop Zone Header DS 1916 x 555
+FL Easel Signs DS 594 x 840
+FL Footwear Mid Floor Horiz SS 585 x 310
+FL FTW Bay Plinths And Single SS 545 x 315
+FL FTW Bay Plinths Double SS 1152 x 315
+FL Large Pedestal Sides 380 x 1005
+FL Large Pedestal Top SS 381 x 381
+FL Large Pedestal With Case Sides 406 x 1016
+FL Large Pedestal With Case Top SS 400 x 400
+FL Large Table Mat SS 1100x700
+FL LED Trio Bk Impact Zone 1219.2 x 458
+FL LED Trio Sides Impact Zone 304.8 x 458
+FL Lightbox Prints Double 1125 x 508
+FL Magnetic Backer Half SS 1200 x 1073.2
+FL Med Table Mat SS 600 x 800
+FL Medium Floor Riser Sides 608 x 294
+FL Medium Floor Riser Top 608 x 608
+FL Mid Floor Fixture DS 278x278
+FL POP Fixture Horizontal SS 756 x 398
+FL Power Store Cage Header UWB 1430 x 590
+FL Power Store Campaign Panels DS 1430 x 538
+FL Rectangular Pedestal Front And Back 609 x 600
+FL Rectangular Pedestal Sides 1219 x 600
+FL Shadow Box Graphics SS 536 x 545
+FL Shelf Talker VG SS 137 x 43
+FL Small Table Mat SS 500 x 500
+FL Square Solid Pedestal Top 609x609
+FL Table Sign DS 11x11 278 x 278
+FL TriEntry Bottom Lg Sides Impact Zone 1219.2x457.2
+FL TriEntry Fix Lg Front Impact Zone 1724.21x457.2
+FL TriEntry Fix Lg Tops Impact Zone 1724.15x431.04
+FL TriEntry Fix Top Sm Sides Impact Zone 609.6x305.8
+FL TriEntry Fix Top Sm Top Impact Zone 862.08x431.04
+FL TriEntry Top Sm Front Impact Zone 862.11x305.8
+FL Vertical Glorifier REIMAGINE 315 x 710
+FL Vertical Glorifier UWB 315x710
+FL Wall Panels SS 595 x 605
+FL WB 4 Way Header Square DS 278 x 278
+FL Willowbrook 2 Way Header DS 657 x 222
+FL Wire Pedestal With Glass Case SS 595 x 595
+FL X Large Window Poster DS 1500 x 1700
+Installed by ADS Australia
+Removal by ADS Australia
