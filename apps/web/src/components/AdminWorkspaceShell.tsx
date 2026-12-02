@@ -304,7 +304,6 @@ export function AdminWorkspaceShell({
                   )}
                   {item.menuItems && settingsMenuOpen ? (
                     <div className="rev360-settings-menu absolute left-full top-0 z-40 ml-3 w-60 p-1.5" aria-label="Settings pages">
-                      <p className="rev360-settings-menu-heading px-3 pb-2 pt-2 text-xs font-semibold">Settings</p>
                       {item.menuItems.map((menuItem) => (
                         <NavigationLink
                           key={menuItem.label}

@@ -8,10 +8,6 @@
   box-shadow: 0 8px 28px rgb(35 20 55 / 0.16), 0 2px 6px rgb(35 20 55 / 0.08);
 }
 
-.rev360-settings-menu-heading {
-  color: var(--rev360-muted, #b9adc9);
-}
-
 .rev360-settings-menu-item {
   color: var(--rev360-ink, #f5f1fa);
 }
