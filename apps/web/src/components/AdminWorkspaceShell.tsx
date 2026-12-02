@@ -36,6 +36,7 @@ type AdminWorkspaceShellProps = AdminWorkspaceHandlers & {
   topBarActions?: ReactNode;
   headerSubtitle?: ReactNode;
   actionTargetRef?: (element: HTMLDivElement | null) => void;
+  settingsMenuItems?: NavItem['menuItems'];
   children: ReactNode;
 };
 
@@ -78,6 +79,7 @@ export function AdminWorkspaceShell({
   onOpenSheetSizeSettings,
   onOpenMaterialMapping,
   onOpenMaterials,
+  settingsMenuItems,
   children,
 }: AdminWorkspaceShellProps) {
   const embedded = useContext(EmbeddedWorkspaceContext);
@@ -170,13 +172,13 @@ export function AdminWorkspaceShell({
       label: 'Settings',
       icon: <Settings className="h-[22px] w-[22px]" />,
       onClick: () => {
-        if (onOpenSheetSizeSettings || onOpenMaterialMapping || onOpenMaterials) {
+        if (settingsMenuItems?.length || onOpenSheetSizeSettings || onOpenMaterialMapping || onOpenMaterials) {
           setSettingsMenuOpen((current) => !current);
           return;
         }
         onOpenSettings();
       },
-      menuItems: onOpenSheetSizeSettings || onOpenMaterialMapping || onOpenMaterials
+      menuItems: settingsMenuItems?.length ? settingsMenuItems : onOpenSheetSizeSettings || onOpenMaterialMapping || onOpenMaterials
         ? [
             { id: 'settings' as AdminWorkspaceSection, label: 'Sheet Name', active: activeSection === 'settings', onClick: onOpenSettings },
             ...(onOpenSheetSizeSettings ? [{ id: 'sheet-size-settings' as AdminWorkspaceSection, label: 'Sheet Size', active: activeSection === 'sheet-size-settings', onClick: onOpenSheetSizeSettings }] : []),
@@ -281,6 +283,8 @@ export function AdminWorkspaceShell({
                     <button
                       className={itemClassName}
                       onClick={item.onClick}
+                      aria-label={item.label}
+                      aria-expanded={settingsMenuOpen}
                       title={!expanded ? item.label : undefined}
                       type="button"
                     >
@@ -308,6 +312,7 @@ export function AdminWorkspaceShell({
                             menuItem.active ? 'bg-violet-600 text-white' : 'text-slate-900 hover:bg-violet-100 hover:text-violet-950',
                           )}
                           href={navigationUrl(menuItem.id)}
+                          aria-current={menuItem.active ? 'page' : undefined}
                           onNavigate={() => {
                             setSettingsMenuOpen(false);
                             menuItem.onClick();

@@ -210,7 +210,13 @@ export function TypeCWorkspace({ tenant, tenants, view, campaignId, onNavigate, 
     finally { if (mounted.current) setBusy(false); }
   }
 
-  const title = settings ? (productSettings ? 'Product Catalogue' : 'Stock Pricing') : productEditor ? 'Product campaign' : view === 'users' && manager ? 'User Management' : view === 'tenants' && superAdmin ? 'Tenant Management' : editor ? campaign ? 'Edit Campaign' : 'Create Campaign' : 'Campaign Dashboard';
+  function openSettings(products: boolean) {
+    const open = () => { setProductSettings(products); onNavigate('settings'); };
+    if (productEditor) leaveCampaign(open);
+    else if (!busy && !productBusy) open();
+  }
+
+  const title = settings ? (productSettings ? 'Product Catalogue' : 'Excel Stock Pricing') : productEditor ? 'Product campaign' : view === 'users' && manager ? 'User Management' : view === 'tenants' && superAdmin ? 'Tenant Management' : editor ? campaign ? 'Edit Campaign' : 'Create Campaign' : 'Campaign Dashboard';
   const tenantSelector = superAdmin ? (
     <label className="rev360-field flex items-center gap-2 rounded-md border border-slate-700 bg-slate-900 pl-3 text-sm">
       Tenant
@@ -226,7 +232,11 @@ export function TypeCWorkspace({ tenant, tenants, view, campaignId, onNavigate, 
     pageTitle={title} topBarActions={<div className="fusion-theme-switch"><DashboardThemeSelect /></div>} actionTargetRef={setActionTarget}
     headerSubtitle={<>Instant quotes <strong>Instant proofing</strong></>}
     onOpenHome={() => leaveCampaign(() => onNavigate('home'))} onOpenLanding={() => leaveCampaign(() => onNavigate('landing'))}
-    onOpenSettings={superAdmin ? () => { if (productEditor) leaveCampaign(() => { setProductSettings(true); onNavigate('settings'); }); else if (!busy) onNavigate('settings'); } : undefined}
+    onOpenSettings={superAdmin ? () => openSettings(productEditor) : undefined}
+    settingsMenuItems={superAdmin ? [
+      { id: 'settings', label: 'Product Catalogue', active: settings && productSettings, onClick: () => openSettings(true) },
+      { id: 'settings', label: 'Excel Stock Pricing', active: settings && !productSettings, onClick: () => openSettings(false) },
+    ] : undefined}
     onOpenUsers={manager ? () => leaveCampaign(() => onNavigate('users')) : undefined}
     onOpenTenants={superAdmin ? () => leaveCampaign(() => onNavigate('tenants')) : undefined}
   >
@@ -246,10 +256,6 @@ export function TypeCWorkspace({ tenant, tenants, view, campaignId, onNavigate, 
             <div><Button type="button" variant="secondary" disabled={productBusy} onClick={() => leaveCampaign(() => onNavigate('landing'))}><ArrowLeft className="h-4 w-4" />Dashboard</Button></div>
             <TypeCProductCampaign key={campaignId} campaignId={productId} query={query} onDirtyChange={setProductDirty} onBusyChange={setProductBusy} onSaved={id => onNavigate('quote', 'product:' + id)} />
           </> : excelEditor && (loading || (openingCampaign && !error)) ? <div role="status" className="flex items-center gap-2 p-6"><LoaderCircle className="h-5 w-5 animate-spin" />Loading campaign...</div> : openingCampaign ? null : settings ? <>
-            <div className="flex flex-wrap gap-2" aria-label="FUSION settings">
-              <Button type="button" variant="outline" aria-pressed={productSettings} disabled={busy} onClick={() => setProductSettings(true)}>Product Catalogue</Button>
-              <Button type="button" variant="outline" aria-pressed={!productSettings} disabled={busy} onClick={() => setProductSettings(false)}>Excel Stock Pricing</Button>
-            </div>
             {productSettings ? <TypeCProductCatalogue query={query} /> : <>
             {file || campaign ? <div><Button type="button" variant="secondary" disabled={busy} onClick={() => onNavigate('quote', campaign?.id)}><ArrowLeft className="h-4 w-4" />Back to campaign</Button></div> : null}
             {discoveredStocks.length ? <label className="grid gap-2 text-sm">Choose a stock from your uploaded workbook
@@ -290,7 +296,7 @@ export function TypeCWorkspace({ tenant, tenants, view, campaignId, onNavigate, 
               <div className="mt-4 flex flex-wrap gap-3"><Button type="button" variant="secondary" disabled={(!file && !campaign) || busy} onClick={() => void previewWorkbook()}>{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}Validate and preview</Button><Button type="button" className="fusion-primary" disabled={(!file && !campaign) || busy || !campaignName.trim() || (!dirty && Boolean(campaign))} onClick={() => void saveCampaign()}><Save className="h-4 w-4" />Save Campaign</Button><Button type="button" variant="secondary" disabled={busy || (file ? !preview || preview.missingStocks.length > 0 : !campaign?.ready || preview !== campaign.preview)} onClick={() => void downloadCampaign(campaign, file)}><Download className="h-4 w-4" />Generate and download</Button></div>
             </section>
             {preview ? <>
-              {preview.missingStocks.length ? <section className="rounded-lg border border-amber-400/40 bg-amber-500/10 p-4 text-sm text-amber-200"><h3 className="font-bold">Missing stock pricing</h3><p className="mt-1">{superAdmin ? 'Add rates for these stocks, then preview again.' : 'Ask a super admin to configure these stocks, then preview again.'}</p><ul className="mt-2 space-y-2">{preview.missingStocks.map(stock => <li key={stock} className="flex flex-wrap items-center gap-3"><span className="whitespace-pre-line">{stock}</span>{superAdmin ? <Button type="button" variant="secondary" disabled={busy} onClick={() => { setEditingStock(false); setDraft({ stock, rate: '', loadingPercent: '0' }); onNavigate('settings'); }}><Plus className="h-4 w-4" />Configure</Button> : null}</li>)}</ul></section> : null}
+              {preview.missingStocks.length ? <section className="rounded-lg border border-amber-400/40 bg-amber-500/10 p-4 text-sm text-amber-200"><h3 className="font-bold">Missing stock pricing</h3><p className="mt-1">{superAdmin ? 'Add rates for these stocks, then preview again.' : 'Ask a super admin to configure these stocks, then preview again.'}</p><ul className="mt-2 space-y-2">{preview.missingStocks.map(stock => <li key={stock} className="flex flex-wrap items-center gap-3"><span className="whitespace-pre-line">{stock}</span>{superAdmin ? <Button type="button" variant="secondary" disabled={busy} onClick={() => { setEditingStock(false); setDraft({ stock, rate: '', loadingPercent: '0' }); setProductSettings(false); onNavigate('settings'); }}><Plus className="h-4 w-4" />Configure</Button> : null}</li>)}</ul></section> : null}
               <div className="flex flex-wrap justify-between gap-3 text-sm"><span>{preview.lines.length} items · Results start at row {preview.startRow}</span><strong>{preview.missingStocks.length ? 'Total pending missing stock pricing' : `Total price: ${number(preview.totalPrice)}`}</strong></div>
               <div className="max-h-[60vh] overflow-auto rounded-lg border border-slate-700"><table className="dense-table w-full min-w-[1000px] text-sm"><thead className="sticky top-0"><tr className="bg-slate-950 text-left">{['Column', 'Artwork', 'Dimensions (mm)', 'Stock', 'DS/SS', 'Clean Qty', 'SQM', 'Price'].map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{preview.lines.map(l => <tr key={l.column} className="border-t border-slate-700 bg-slate-900 even:bg-slate-800/50"><td>{l.column}</td><td className="min-w-48 max-w-sm break-words">{l.name}</td><td className="whitespace-nowrap">{l.dimensions}</td><td className="whitespace-pre-line">{l.stock}</td><td>{l.sides}</td><td>{number(l.quantity)}</td><td>{number(l.sqm)}</td><td>{l.price === null ? 'Rate required' : number(l.price)}</td></tr>)}</tbody></table></div>
             </> : null}
