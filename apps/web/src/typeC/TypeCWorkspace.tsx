@@ -11,6 +11,8 @@ import { apiFetchJson, getApiAuthToken } from '../services/apiClient';
 import { buildApiUrl } from '../services/apiBase';
 import { Campaign, Preview, Rate } from './types';
 import { FusionLogo, TypeCDashboard } from './TypeCDashboard';
+import { TypeCProductCampaign } from './TypeCProductCampaign';
+import { TypeCProductCatalogue } from './TypeCProductCatalogue';
 
 type View = 'home' | 'landing' | 'quote' | 'settings' | 'users' | 'tenants';
 const number = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -38,6 +40,8 @@ export function TypeCWorkspace({ tenant, tenants, view, campaignId, onNavigate, 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [productSettings, setProductSettings] = useState(false);
+  const [productDirty, setProductDirty] = useState(false);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [campaignName, setCampaignName] = useState('');
@@ -49,7 +53,10 @@ export function TypeCWorkspace({ tenant, tenants, view, campaignId, onNavigate, 
   const query = `?tenantId=${encodeURIComponent(tenant.id)}`;
   const settings = view === 'settings' && superAdmin;
   const editor = view === 'quote';
-  const openingCampaign = editor && Boolean(campaignId) && campaign?.id !== campaignId;
+  const productEditor = editor && Boolean(campaignId?.startsWith('product:'));
+  const excelEditor = editor && !productEditor;
+  const productId = productEditor && campaignId !== 'product:new' ? campaignId!.slice('product:'.length) : null;
+  const openingCampaign = excelEditor && Boolean(campaignId) && campaign?.id !== campaignId;
   const dashboard = !editor && !settings && !(view === 'users' && manager) && !(view === 'tenants' && superAdmin);
 
   useEffect(() => {
@@ -61,15 +68,22 @@ export function TypeCWorkspace({ tenant, tenants, view, campaignId, onNavigate, 
     if (!dashboard) return;
     const controller = new AbortController();
     setLoading(true); setError('');
-    void apiFetchJson<{ campaigns: Campaign[] }>(`/api/type-c/campaigns${query}`, { signal: controller.signal })
-      .then(result => { if (!controller.signal.aborted) setCampaigns(result.campaigns); })
+    void Promise.all([
+      apiFetchJson<{ campaigns: Campaign[] }>(`/api/type-c/campaigns${query}`, { signal: controller.signal }),
+      apiFetchJson<{ campaigns: Omit<Campaign, 'fileName'>[] }>(`/api/type-c/product-campaigns${query}`, { signal: controller.signal }),
+    ]).then(([excel, products]) => {
+      if (controller.signal.aborted) return;
+      setCampaigns([...excel.campaigns, ...products.campaigns.map(item => ({
+        ...item, id: 'product:' + item.id, fileName: '', workflow: 'product' as const,
+      }))].sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)));
+    })
       .catch(e => { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Unable to load campaigns'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [dashboard, query]);
 
   useEffect(() => {
-    if (!editor || !campaignId) return;
+    if (!excelEditor || !campaignId) return;
     if (campaign?.id === campaignId) return; // Keep unsaved edits when returning from pricing settings.
     const controller = new AbortController();
     setLoading(true); setError('');
@@ -82,7 +96,7 @@ export function TypeCWorkspace({ tenant, tenants, view, campaignId, onNavigate, 
       .catch(e => { if (!controller.signal.aborted) { setCampaign(null); setPreview(null); setError(e instanceof Error ? e.message : 'Unable to load campaign'); } })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [editor, campaignId, query]);
+  }, [excelEditor, campaignId, query]);
 
   useEffect(() => {
     if (!settings) return;
@@ -102,7 +116,7 @@ export function TypeCWorkspace({ tenant, tenants, view, campaignId, onNavigate, 
 
   function leaveCampaign(action: () => void) {
     if (busy) return;
-    if (editor && dirty && !window.confirm('Leave this campaign with unsaved changes?')) return;
+    if (((excelEditor && dirty) || (productEditor && productDirty)) && !window.confirm('Leave this campaign with unsaved changes?')) return;
     action();
   }
 
@@ -195,7 +209,7 @@ export function TypeCWorkspace({ tenant, tenants, view, campaignId, onNavigate, 
     finally { if (mounted.current) setBusy(false); }
   }
 
-  const title = settings ? 'Stock Pricing' : view === 'users' && manager ? 'User Management' : view === 'tenants' && superAdmin ? 'Tenant Management' : editor ? campaign ? 'Edit Campaign' : 'Create Campaign' : 'Campaign Dashboard';
+  const title = settings ? (productSettings ? 'Product Catalogue' : 'Stock Pricing') : productEditor ? 'Product campaign' : view === 'users' && manager ? 'User Management' : view === 'tenants' && superAdmin ? 'Tenant Management' : editor ? campaign ? 'Edit Campaign' : 'Create Campaign' : 'Campaign Dashboard';
   const tenantSelector = superAdmin ? (
     <label className="rev360-field flex items-center gap-2 rounded-md border border-slate-700 bg-slate-900 pl-3 text-sm">
       Tenant
@@ -211,7 +225,7 @@ export function TypeCWorkspace({ tenant, tenants, view, campaignId, onNavigate, 
     pageTitle={title} topBarActions={<div className="fusion-theme-switch"><DashboardThemeSelect /></div>} actionTargetRef={setActionTarget}
     headerSubtitle={<>Instant quotes <strong>Instant proofing</strong></>}
     onOpenHome={() => leaveCampaign(() => onNavigate('home'))} onOpenLanding={() => leaveCampaign(() => onNavigate('landing'))}
-    onOpenSettings={superAdmin ? () => { if (!busy) onNavigate('settings'); } : undefined}
+    onOpenSettings={superAdmin ? () => { if (productEditor) leaveCampaign(() => { setProductSettings(true); onNavigate('settings'); }); else if (!busy) onNavigate('settings'); } : undefined}
     onOpenUsers={manager ? () => leaveCampaign(() => onNavigate('users')) : undefined}
     onOpenTenants={superAdmin ? () => leaveCampaign(() => onNavigate('tenants')) : undefined}
   >
@@ -219,7 +233,7 @@ export function TypeCWorkspace({ tenant, tenants, view, campaignId, onNavigate, 
       {view === 'users' && manager ? <UserManagementScreen hideTenantPicker primaryActionClassName="fusion-primary h-10 px-5" tenantId={tenant.id} onBack={() => leaveCampaign(() => onNavigate('landing'))} /> :
         view === 'tenants' && superAdmin ? <TenantManagementScreen primaryActionClassName="fusion-primary h-10 px-5" onBack={() => leaveCampaign(() => onNavigate('landing'))} onTenantsChanged={onTenantsChanged} /> :
         <div className="dense-main flex min-h-0 flex-1 flex-col gap-4 text-slate-100">
-          {editor ? <section className="rev360-panel rounded-xl border border-slate-700 bg-slate-900 p-5">
+          {excelEditor ? <section className="rev360-panel rounded-xl border border-slate-700 bg-slate-900 p-5">
             {editor ? <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><FusionLogo compact /><Button type="button" variant="secondary" disabled={busy} onClick={() => leaveCampaign(() => onNavigate('landing'))}><ArrowLeft className="h-4 w-4" />Dashboard</Button></div> : null}
             <div className="flex items-start gap-3"><FileSpreadsheet className="mt-1 h-6 w-6 shrink-0 text-violet-300" /><div className="min-w-0">
               <h2 className="break-words text-xl font-bold">{openingCampaign ? 'Campaign details' : campaignName || 'Create Campaign'}</h2>
@@ -227,7 +241,15 @@ export function TypeCWorkspace({ tenant, tenants, view, campaignId, onNavigate, 
           </section> : null}
           {error ? <div role="alert" className="rounded-md border border-rose-400/40 bg-rose-500/10 p-3 text-sm text-rose-200">{error}</div> : null}
           {notice ? <div role="status" className="rounded-md border border-emerald-400/30 bg-emerald-500/10 p-3 text-sm text-emerald-200">{notice}</div> : null}
-          {dashboard ? <TypeCDashboard tenantSelector={tenantSelector} campaigns={campaigns} loading={loading} busy={busy} onCreate={createCampaign} onOpen={id => { setCampaign(null); setFile(null); setPreview(null); setDirty(false); setLoading(true); setError(''); setNotice(''); onNavigate('quote', id); }} onDownload={saved => void downloadCampaign(saved)} /> : editor && (loading || (openingCampaign && !error)) ? <div role="status" className="flex items-center gap-2 p-6"><LoaderCircle className="h-5 w-5 animate-spin" />Loading campaign...</div> : openingCampaign ? null : settings ? <>
+          {dashboard ? <TypeCDashboard onCreateProducts={() => onNavigate('quote', 'product:new')} tenantSelector={tenantSelector} campaigns={campaigns} loading={loading} busy={busy} onCreate={createCampaign} onOpen={id => { setCampaign(null); setFile(null); setPreview(null); setDirty(false); setLoading(true); setError(''); setNotice(''); onNavigate('quote', id); }} onDownload={saved => void downloadCampaign(saved)} /> : productEditor ? <>
+            <div><Button type="button" variant="secondary" onClick={() => leaveCampaign(() => onNavigate('landing'))}><ArrowLeft className="h-4 w-4" />Dashboard</Button></div>
+            <TypeCProductCampaign key={campaignId} campaignId={productId} query={query} onDirtyChange={setProductDirty} onSaved={id => onNavigate('quote', 'product:' + id)} />
+          </> : excelEditor && (loading || (openingCampaign && !error)) ? <div role="status" className="flex items-center gap-2 p-6"><LoaderCircle className="h-5 w-5 animate-spin" />Loading campaign...</div> : openingCampaign ? null : settings ? <>
+            <div className="flex flex-wrap gap-2" aria-label="FUSION settings">
+              <Button type="button" variant="outline" aria-pressed={productSettings} disabled={busy} onClick={() => setProductSettings(true)}>Product Catalogue</Button>
+              <Button type="button" variant="outline" aria-pressed={!productSettings} disabled={busy} onClick={() => setProductSettings(false)}>Excel Stock Pricing</Button>
+            </div>
+            {productSettings ? <TypeCProductCatalogue query={query} /> : <>
             {file || campaign ? <div><Button type="button" variant="secondary" disabled={busy} onClick={() => onNavigate('quote', campaign?.id)}><ArrowLeft className="h-4 w-4" />Back to campaign</Button></div> : null}
             {discoveredStocks.length ? <label className="grid gap-2 text-sm">Choose a stock from your uploaded workbook
               <select className={fieldClass} aria-label="Stock from uploaded workbook" disabled={busy} value="" onChange={e => { if (e.target.value) { setEditingStock(false); setDraft({ stock: e.target.value, rate: '', loadingPercent: '0' }); } }}>
@@ -246,7 +268,7 @@ export function TypeCWorkspace({ tenant, tenants, view, campaignId, onNavigate, 
               {rates.map(r => <tr key={r.stock} className="border-t border-slate-700 bg-slate-900"><td className="whitespace-pre-line">{r.stock}</td><td>{number(r.rate)}</td><td>{number(r.loadingPercent)}%</td><td><div className="flex gap-2"><Button type="button" variant="secondary" size="icon" disabled={busy} aria-label={`Edit ${r.stock}`} title="Edit stock pricing" onClick={() => { setEditingStock(true); setDraft({ stock: r.stock, rate: String(r.rate), loadingPercent: String(r.loadingPercent) }); }}><Pencil aria-hidden="true" className="h-4 w-4" /></Button><Button type="button" variant="destructive" size="icon" disabled={busy} aria-label={`Delete ${r.stock}`} title="Delete stock pricing" onClick={() => { if (window.confirm(`Delete pricing for ${r.stock}?`)) void saveRate(r); }}><Trash2 className="h-4 w-4" /></Button></div></td></tr>)}
               {!rates.length ? <tr><td colSpan={4}>No stock pricing configured. Upload a workbook to discover the stock names you need.</td></tr> : null}
             </tbody></table></div>
-          </> : <>
+          </>}</> : <>
             <section className="rev360-panel rounded-xl border border-slate-700 bg-slate-900 p-5">
               <label className="mb-4 grid gap-2 text-sm font-semibold">Campaign name<Input aria-label="Campaign name" maxLength={200} disabled={busy} value={campaignName} onChange={e => { setCampaignName(e.target.value); setDirty(true); }} /></label>
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-700 px-3 py-2">
