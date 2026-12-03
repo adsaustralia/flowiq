@@ -16,9 +16,11 @@ import (
 )
 
 type productKind struct {
-	Name     string `json:"name"`
-	Quantity int64  `json:"quantity"`
-	Artwork  string `json:"artwork"`
+	Name                 string `json:"name"`
+	Quantity             int64  `json:"quantity"`
+	Artwork              string `json:"artwork"`
+	BackArtwork          string `json:"backArtwork,omitempty"`
+	SameArtworkBothSides bool   `json:"sameArtworkBothSides,omitempty"`
 }
 type productCampaignLine struct {
 	ProductID     string        `json:"productId"`
@@ -89,16 +91,38 @@ func productQuoteFor(lines []productCampaignLine, catalogue map[string]catalogue
 			if spec.Service {
 				continue
 			}
+			front, err := artworkSideWarnings(spec.productSpec, artwork, kind.Artwork)
+			if err != nil {
+				return quote, err
+			}
 			if kind.Artwork == "" {
 				quote.Ready = false
-				line.ArtworkWarnings[i] = []string{"Artwork required"}
+			}
+			if spec.Sides != "DS" {
+				line.ArtworkWarnings[i] = front
 				continue
 			}
-			page, ok := artwork[kind.Artwork]
-			if !ok {
-				return quote, errors.New("Select artwork from this campaign")
+			for _, warning := range front {
+				line.ArtworkWarnings[i] = append(line.ArtworkWarnings[i], "Front: "+warning)
 			}
-			line.ArtworkWarnings[i] = checkProductArtwork(spec.productSpec, page)
+			if kind.SameArtworkBothSides {
+				continue
+			}
+			if kind.BackArtwork == kind.Artwork && kind.Artwork != "" {
+				quote.Ready = false
+				line.ArtworkWarnings[i] = append(line.ArtworkWarnings[i], "Back: choose another page or use front artwork on both sides")
+				continue
+			}
+			back, err := artworkSideWarnings(spec.productSpec, artwork, kind.BackArtwork)
+			if err != nil {
+				return quote, err
+			}
+			if kind.BackArtwork == "" {
+				quote.Ready = false
+			}
+			for _, warning := range back {
+				line.ArtworkWarnings[i] = append(line.ArtworkWarnings[i], "Back: "+warning)
+			}
 		}
 		cents, err := spec.price(line.Quantity)
 		if err != nil {
@@ -121,6 +145,17 @@ func productQuoteFingerprint(quote productQuote) string {
 	quote.Fingerprint = ""
 	data, _ := json.Marshal(quote)
 	return fmt.Sprintf("%x", sha256.Sum256(data))
+}
+
+func artworkSideWarnings(product productSpec, artwork map[string]productArtworkPage, key string) ([]string, error) {
+	if key == "" {
+		return []string{"Artwork required"}, nil
+	}
+	page, ok := artwork[key]
+	if !ok {
+		return nil, errors.New("Select artwork from this campaign")
+	}
+	return checkProductArtwork(product, page), nil
 }
 
 func checkProductArtwork(product productSpec, page productArtworkPage) []string {

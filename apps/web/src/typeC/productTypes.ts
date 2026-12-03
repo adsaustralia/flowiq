@@ -7,7 +7,7 @@ export type ProductPricing = {
   fixed: { from: number; to: number; cents: number }[];
 };
 export type CatalogueProduct = ProductSpec & { pricing: ProductPricing | null };
-export type ProductKind = { name: string; quantity: number; artwork: string };
+export type ProductKind = { name: string; quantity: number; artwork: string; backArtwork?: string; sameArtworkBothSides?: boolean };
 export type ProductLine = { productId: string; multipleKinds: boolean; kinds: ProductKind[] };
 export type ProductQuote = {
   fingerprint: string;
@@ -27,4 +27,19 @@ export const productField = 'w-full min-w-0 rounded-md border border-slate-600 b
 export const productPanel = 'rev360-panel rounded-xl border border-slate-700 bg-slate-900 p-4';
 export function dimensions(product: ProductSpec) {
   return product.service ? 'Service' : `${product.width} × ${product.height} mm · ${product.sides}`;
+}
+
+function searchText(value: string) {
+  return value.toLowerCase().normalize('NFKD').replace(/\p{Mark}/gu, '')
+    .replace(/(?<=\d)\s*[x×]\s*(?=\d)/g, ' ')
+    .replace(/[^\p{Letter}\p{Number}.]+/gu, ' ').trim();
+}
+
+export function matchesProductSearch(product: ProductSpec, query: string) {
+  const words = searchText(query).split(/\s+/).filter(Boolean);
+  const fields = searchText([
+    product.name, product.sku, product.stock, product.sides, dimensions(product),
+    product.sides === 'DS' ? 'double sided' : 'single sided',
+  ].join(' '));
+  return words.every(word => fields.includes(word));
 }
