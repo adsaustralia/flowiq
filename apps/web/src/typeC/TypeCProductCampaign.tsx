@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button } from '@flowiq/ui';
+import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@flowiq/ui';
 import { apiFetchJson, getApiAuthToken } from '../services/apiClient';
 import { buildApiUrl } from '../services/apiBase';
-import { currency, dimensions, ProductArtwork, ProductCampaign, productField, ProductKind, ProductLine, productPanel, ProductQuote, ProductSpec } from './productTypes';
+import { currency, dimensions, matchesProductSearch, ProductArtwork, ProductCampaign, productField, ProductKind, ProductLine, productPanel, ProductQuote, ProductSpec } from './productTypes';
 
 const newKind = (number: number): ProductKind => ({ name: `Kind ${number}`, quantity: 1, artwork: '' });
 const localError = (error: unknown) => error instanceof Error ? error.message : 'The request failed. Try again.';
@@ -16,8 +16,14 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
   const [deliveryDate, setDeliveryDate] = useState('');
   const [products, setProducts] = useState<ProductSpec[]>([]);
   const [selection, setSelection] = useState('');
+  const [productSearch, setProductSearch] = useState('');
   const [lines, setLines] = useState<ProductLine[]>([]);
   const [artwork, setArtwork] = useState<ProductArtwork[]>([]);
+  const artworkInput = useRef<HTMLInputElement>(null);
+  const [manageArtworkOpen, setManageArtworkOpen] = useState(false);
+  const [assignment, setAssignment] = useState<{ productId: string; kindIndex: number; side: 'artwork' | 'backArtwork' } | null>(null);
+  const [artworkError, setArtworkError] = useState('');
+  const [refreshingArtwork, setRefreshingArtwork] = useState(false);
   const [preview, setPreview] = useState<{ key: string; quote?: ProductQuote; error?: string }>();
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
@@ -89,9 +95,15 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
   const quote = readOnly ? campaign.quote : current?.quote;
   const quoted = new Map(quote?.lines?.map(line => [line.id, line]));
   const productMap = new Map(products.map(product => [product.id, product]));
+  const availableProducts = products.filter(product => !lines.some(line => line.productId === product.id));
+  const matchingProducts = availableProducts.filter(product => matchesProductSearch(product, productSearch));
   const pages = artwork.flatMap(file => file.pages.map(page => ({
     key: `${file.id}:${page.number}`, file, page,
-  })));
+  }))).map((entry, index) => ({ ...entry, label: `Creative${index + 1} · ${entry.file.name} · page ${entry.page.number}` }));
+
+  const assignedKind = assignment ? lines.find(line => line.productId === assignment.productId)?.kinds[assignment.kindIndex] : undefined;
+  const assignablePages = assignment?.side === 'backArtwork' ? pages.filter(page => page.key !== assignedKind?.artwork) : pages;
+  const artworkLabel = (key?: string) => pages.find(page => page.key === key)?.label ?? (key ? 'Assigned artwork unavailable' : 'Artwork not assigned');
 
   function patchLine(id: string, update: (line: ProductLine) => ProductLine) {
     setNotice('');
@@ -128,9 +140,40 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
     finally { if (mounted.current) setBusy(false); }
   }
 
+  async function refreshArtwork() {
+    if (!campaignId) return;
+    setRefreshingArtwork(true); setArtworkError('');
+    try {
+      const result = await apiFetchJson<{ files: ProductArtwork[] }>(route + '/artwork' + query);
+      if (mounted.current) setArtwork(result.files);
+    } catch (error) {
+      if (mounted.current) setArtworkError(localError(error));
+    } finally {
+      if (mounted.current) setRefreshingArtwork(false);
+    }
+  }
+
+  function openArtworkLibrary() {
+    setManageArtworkOpen(true);
+    void refreshArtwork();
+  }
+
+  function openArtworkAssignment(productId: string, kindIndex: number, side: 'artwork' | 'backArtwork' = 'artwork') {
+    setAssignment({ productId, kindIndex, side });
+    void refreshArtwork();
+  }
+
+  function assignArtwork(key: string) {
+    if (!assignment || readOnly || busy) return;
+    patchLine(assignment.productId, line => ({
+      ...line, kinds: line.kinds.map((kind, index) => index === assignment.kindIndex ? { ...kind, [assignment.side]: key } : kind),
+    }));
+    setAssignment(null);
+  }
+
   async function upload(files: File[]) {
     if (!campaignId || !files.length || readOnly) return;
-    setBusy(true); setError(''); setNotice('');
+    setManageArtworkOpen(true); setBusy(true); setArtworkError(''); setNotice('');
     const errors: string[] = [];
     let uploaded = 0;
     try {
@@ -143,21 +186,24 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
           uploaded++;
         } catch (error) { errors.push(file.name + ': ' + localError(error)); }
       }
-      if (errors.length) setError(errors.join(' · '));
+      if (uploaded) await refreshArtwork();
+      if (!mounted.current) return;
+      if (errors.length) setArtworkError(errors.join(' · '));
       if (uploaded) setNotice(`${uploaded} PDF${uploaded === 1 ? '' : 's'} available in Manage Artwork.`);
-    } finally { setBusy(false); }
+    } finally { if (mounted.current) setBusy(false); }
   }
 
   async function openPage(file: ProductArtwork, page: number) {
-    setError('');
+    setArtworkError('');
     try {
       const token = getApiAuthToken();
       const response = await fetch(buildApiUrl(route + '/artwork/' + encodeURIComponent(file.id) + query), {
         headers: token ? { Authorization: 'Bearer ' + token } : {},
       });
       if (!response.ok) throw new Error('Could not open the artwork PDF.');
-      setPDF({ url: URL.createObjectURL(await response.blob()), page });
-    } catch (error) { setError(localError(error)); }
+      const blob = await response.blob();
+      if (mounted.current) setPDF({ url: URL.createObjectURL(blob), page });
+    } catch (error) { if (mounted.current) setArtworkError(localError(error)); }
   }
 
   if (loading) return <p role="status">Loading product campaign…</p>;
@@ -166,6 +212,14 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
   return <div className="grid gap-4">
     {error && <p role="alert" className="text-rose-300">{error}</p>}
     {notice && <p role="status">{notice}</p>}
+    <section className={productPanel + ' flex flex-wrap items-center gap-3'} aria-label="Campaign artwork">
+      <input ref={artworkInput} hidden type="file" accept=".pdf,application/pdf" multiple onChange={event => {
+        const files = Array.from(event.target.files ?? []); event.target.value = ''; void upload(files);
+      }} />
+      {!readOnly && <Button type="button" disabled={!campaignId || busy || refreshingArtwork} onClick={() => artworkInput.current?.click()}>Upload Artwork</Button>}
+      <Button type="button" variant="outline" disabled={!campaignId || busy || refreshingArtwork} onClick={openArtworkLibrary}>Manage Artwork ({pages.length})</Button>
+      {!campaignId && <p className="text-sm">Save the campaign first to upload artwork.</p>}
+    </section>
     <form className={productPanel + ' grid gap-4'} onSubmit={event => { event.preventDefault(); void save(); }}>
       <fieldset disabled={busy || readOnly} className="grid gap-4">
         <div className="grid gap-3 sm:grid-cols-3">
@@ -173,16 +227,27 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
           <label>Reference or PO<input className={productField} maxLength={200} value={reference} onChange={event => setReference(event.target.value)} /></label>
           <label>Required delivery date<input className={productField} type="date" value={deliveryDate} onChange={event => setDeliveryDate(event.target.value)} /></label>
         </div>
-        {!readOnly && <div className="flex flex-wrap items-end gap-2">
-          <label className="min-w-0 flex-1">Product catalogue
-            <select className={productField} value={selection} onChange={event => setSelection(event.target.value)}>
-              <option value="">{products.length ? 'Select a product' : 'No products configured'}</option>
-              {products.filter(product => !lines.some(line => line.productId === product.id)).map(product => <option key={product.id} value={product.id}>{product.name} · {dimensions(product)}</option>)}
-            </select>
+        {!readOnly && <div className="grid gap-2">
+          <label>Search products
+            <input className={productField} type="search" value={productSearch} placeholder="Name, SKU, stock, size or SS/DS"
+              onChange={event => { setProductSearch(event.target.value); setSelection(''); }}
+              onKeyDown={event => { if (event.key === 'Enter') event.preventDefault(); }} />
           </label>
-          <Button type="button" variant="outline" disabled={!selection} onClick={() => {
-            setLines(current => [...current, { productId: selection, multipleKinds: false, kinds: [newKind(1)] }]); setSelection('');
-          }}>Add Product</Button>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="min-w-0 flex-1">Product catalogue
+              <select className={productField} value={selection} onChange={event => setSelection(event.target.value)}>
+                <option value="">{!products.length ? 'No products configured' : !availableProducts.length ? 'All products added' : !matchingProducts.length ? 'No matching products' : 'Select a product'}</option>
+                {matchingProducts.map(product => <option key={product.id} value={product.id}>{product.name} · {dimensions(product)}</option>)}
+              </select>
+            </label>
+            <Button type="button" variant="outline" disabled={!selection} onClick={() => {
+              setLines(current => [...current, { productId: selection, multipleKinds: false, kinds: [newKind(1)] }]);
+              setSelection(''); setProductSearch('');
+            }}>Add Product</Button>
+          </div>
+          {productSearch.trim() && <p className="text-sm text-slate-400" role="status">
+            {matchingProducts.length} {matchingProducts.length === 1 ? 'product matches' : 'products match'} your search.
+          </p>}
         </div>}
         {lines.map(line => {
           const product = readOnly ? quoted.get(line.productId) : productMap.get(line.productId);
@@ -202,13 +267,27 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
                 <label>Quantity<input className={productField} type="number" required min="1" max="1000000" value={kind.quantity || ''} onChange={event => patchLine(line.productId, item => ({
                   ...item, kinds: item.kinds.map((row, i) => i === index ? { ...row, quantity: Number(event.target.value) } : row),
                 }))} /></label>
-                {!product?.service && <label>Assign artwork<select className={productField} value={kind.artwork} onChange={event => patchLine(line.productId, item => ({
-                  ...item, kinds: item.kinds.map((row, i) => i === index ? { ...row, artwork: event.target.value } : row),
-                }))}>
-                  <option value="">{pages.length ? 'Select an artwork page' : 'Upload in Manage Artwork'}</option>
-                  {pages.map(({ key, file, page }, i) => <option key={key} value={key}>Creative{i + 1} · {file.name} · page {page.number}</option>)}
-                </select></label>}
               </div>
+              {!product?.service && <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid gap-1">
+                  {product?.sides === 'DS' && <strong className="text-sm">Front</strong>}
+                  <span className="break-all text-sm">{artworkLabel(kind.artwork)}</span>
+                  {!readOnly && <div><Button type="button" variant="outline" disabled={!campaignId}
+                    onClick={() => openArtworkAssignment(line.productId, index)}>{product?.sides === 'DS' ? 'Assign front artwork' : 'Assign Artwork'}</Button></div>}
+                </div>
+                {product?.sides === 'DS' && <div className="grid gap-1">
+                  <strong className="text-sm">Back</strong>
+                  <span className="break-all text-sm">{kind.sameArtworkBothSides ? 'Same artwork as front' : artworkLabel(kind.backArtwork)}</span>
+                  {!readOnly && <>
+                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(kind.sameArtworkBothSides)}
+                      onChange={event => patchLine(line.productId, item => ({ ...item, kinds: item.kinds.map((row, i) =>
+                        i === index ? { ...row, sameArtworkBothSides: event.target.checked } : row) }))}
+                    />Use front artwork on both sides</label>
+                    {!kind.sameArtworkBothSides && <div><Button type="button" variant="outline" disabled={!campaignId}
+                      onClick={() => openArtworkAssignment(line.productId, index, 'backArtwork')}>Assign back artwork</Button></div>}
+                  </>}
+                </div>}
+              </div>}
               {priced?.artworkWarnings?.[index]?.map(warning => <p className="text-sm text-amber-200" key={warning}>{warning}</p>)}
               {line.multipleKinds && index > 0 && !readOnly && <div><Button type="button" size="sm" variant="outline" onClick={() => patchLine(line.productId, item => ({ ...item, kinds: item.kinds.filter((_, i) => index !== i) }))}>Remove Kind</Button></div>}
             </div>)}
@@ -234,24 +313,46 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
       </fieldset>
       {readOnly && <p role="status">Submitted for ADS review. Quoted prices are saved.</p>}
     </form>
-    <section className={productPanel + ' grid gap-3'}>
-      <h2 className="text-lg font-semibold">Manage Artwork</h2>
-      {!campaignId ? <p className="text-sm">Save this campaign before uploading PDFs.</p> : !readOnly && <label>Upload PDFs once per campaign
-        <input className={productField} type="file" accept=".pdf,application/pdf" multiple disabled={busy} onChange={event => {
-          const files = Array.from(event.target.files ?? []); event.target.value = ''; void upload(files);
-        }} />
-      </label>}
-      {busy && <p role="status">Working…</p>}
-      {pages.length > 0 && <ul className="grid gap-2">
-        {pages.map(({ key, file, page }, index) => <li key={key} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-700 py-2">
-          <span>Creative{index + 1} · {file.name} · page {page.number}<span className="block text-sm text-slate-400">{page.trimConfirmed ? `Trim ${page.width.toFixed(2)} × ${page.height.toFixed(2)} mm` : 'Explicit TrimBox unconfirmed'}</span></span>
-          <Button type="button" variant="outline" onClick={() => void openPage(file, page.number)}>View page</Button>
-        </li>)}
-      </ul>}
-      {pdf && <div className="grid gap-2">
-        <div><Button type="button" variant="outline" onClick={() => setPDF(null)}>Close preview</Button></div>
-        <iframe title="Artwork PDF page" className="h-96 w-full rounded-md border border-slate-700" src={pdf.url + '#page=' + pdf.page} />
-      </div>}
-    </section>
+    <Dialog open={manageArtworkOpen} onOpenChange={open => { setManageArtworkOpen(open); if (!open) setPDF(null); }}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto" style={{ width: 'min(calc(100vw - 2rem), 52rem)' }}>
+        <DialogHeader>
+          <DialogTitle>Manage Artwork</DialogTitle>
+          <DialogDescription>{artwork.length} PDFs · {pages.length} artwork pages</DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-wrap gap-2">
+          {!readOnly && <Button type="button" disabled={busy || refreshingArtwork} onClick={() => artworkInput.current?.click()}>Upload Artwork</Button>}
+          <Button type="button" variant="outline" disabled={busy || refreshingArtwork} onClick={() => void refreshArtwork()}>Refresh library</Button>
+        </div>
+        {artworkError && <p role="alert">{artworkError}</p>}
+        {(busy || refreshingArtwork) && <p role="status">{busy ? 'Uploading artwork…' : 'Loading artwork…'}</p>}
+        {!pages.length && !busy && !refreshingArtwork && <p>No artwork pages saved for this campaign yet.</p>}
+        <ul className="grid gap-2">
+          {pages.map(({ key, file, page, label }) => <li key={key} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-700 py-2">
+            <span className="break-all">{label}<span className="block text-sm text-slate-400">{page.trimConfirmed ? `Trim ${page.width.toFixed(2)} × ${page.height.toFixed(2)} mm` : 'Explicit TrimBox unconfirmed'}</span></span>
+            <Button type="button" variant="outline" onClick={() => void openPage(file, page.number)}>View page</Button>
+          </li>)}
+        </ul>
+        {pdf && <div className="grid gap-2">
+          <div><Button type="button" variant="outline" onClick={() => setPDF(null)}>Close preview</Button></div>
+          <iframe title="Artwork PDF page" className="h-96 w-full rounded-md border border-slate-700" src={pdf.url + '#page=' + pdf.page} />
+        </div>}
+      </DialogContent>
+    </Dialog>
+    <Dialog open={Boolean(assignment)} onOpenChange={open => { if (!open) setAssignment(null); }}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto" style={{ width: 'min(calc(100vw - 2rem), 42rem)' }}>
+        <DialogHeader><DialogTitle>{assignment?.side === 'backArtwork' ? 'Assign back artwork' : 'Assign Artwork'}</DialogTitle><DialogDescription>Choose a PDF page from this campaign’s library.</DialogDescription></DialogHeader>
+        {artworkError && <p role="alert">{artworkError}</p>}
+        {refreshingArtwork && <p role="status">Loading artwork…</p>}
+        {!assignablePages.length && !refreshingArtwork && <p>{pages.length ? 'Upload another page or use the front artwork on both sides.' : 'No artwork pages are available. Upload a PDF first.'}</p>}
+        <div className="grid gap-2">
+          {assignablePages.map(({ key, label }) => <Button key={key} type="button" variant="outline" className="h-auto justify-start whitespace-normal break-all text-left"
+            onClick={() => assignArtwork(key)}>{label}</Button>)}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" onClick={() => assignArtwork('')}>Clear assignment</Button>
+          <Button type="button" variant="outline" disabled={refreshingArtwork} onClick={() => { setAssignment(null); openArtworkLibrary(); }}>Manage Artwork</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   </div>;
 }

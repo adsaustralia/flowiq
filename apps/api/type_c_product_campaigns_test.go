@@ -179,6 +179,11 @@ func testTypeCProductCampaigns(t *testing.T, request func(string, string, string
 		if len(uploaded.File.Pages) != 2 || !uploaded.File.Pages[0].TrimConfirmed || uploaded.File.Pages[1].TrimConfirmed {
 			t.Fatalf("bad PDF page geometry: %+v", uploaded.File.Pages)
 		}
+		var library struct{ Files []productArtworkFile }
+		ok(request("user", "GET", route+"/artwork", nil, false), 200, &library)
+		if len(library.Files) != 1 || library.Files[0].ID != uploaded.File.ID || len(library.Files[0].Pages) != 2 {
+			t.Fatalf("saved artwork missing from campaign library: %+v", library.Files)
+		}
 		firstID := uploaded.File.ID
 		ok(request("user", "POST", route+"/artwork", pdf, false), 200, &uploaded)
 		if uploaded.File.ID != firstID {
@@ -232,4 +237,39 @@ func buildProductTestPDF() productTestPDF {
 	}
 	fmt.Fprintf(&buffer, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(offsets), xref)
 	return buffer.Bytes()
+}
+
+func TestDoubleSidedProductArtwork(t *testing.T) {
+	product := catalogueProduct{productSpec: productSpec{ID: "p", Name: "Sign", Width: 300, Height: 300, Sides: "DS"},
+		Pricing: &productPricing{Method: "item", RateCents: 500}}
+	good := productArtworkPage{Width: 300, Height: 300, TrimConfirmed: true}
+	pages := map[string]productArtworkPage{"file:1": good, "file:2": good}
+	for _, tc := range []struct {
+		name, front, back string
+		same, ready       bool
+	}{
+		{"missing back", "file:1", "", false, false},
+		{"missing front", "", "file:2", false, false},
+		{"two pages", "file:1", "file:2", false, true},
+		{"duplicate without explicit reuse", "file:1", "file:1", false, false},
+		{"explicit reuse", "file:1", "", true, true},
+		{"reuse still requires front", "", "", true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lines := []productCampaignLine{{ProductID: "p", Kinds: []productKind{{Quantity: 1, Artwork: tc.front, BackArtwork: tc.back, SameArtworkBothSides: tc.same}}}}
+			quote, err := productQuoteFor(lines, map[string]catalogueProduct{"p": product}, pages)
+			if err != nil || quote.Ready != tc.ready {
+				t.Fatalf("ready=%v error=%v, want ready=%v", quote.Ready, err, tc.ready)
+			}
+		})
+	}
+	lines := []productCampaignLine{{ProductID: "p", Kinds: []productKind{{Quantity: 1, Artwork: "file:1", BackArtwork: "other:1"}}}}
+	if _, err := productQuoteFor(lines, map[string]catalogueProduct{"p": product}, pages); err == nil {
+		t.Fatal("accepted a back page outside this campaign")
+	}
+	product.Sides = "SS"
+	lines[0].Kinds[0].BackArtwork = ""
+	if quote, err := productQuoteFor(lines, map[string]catalogueProduct{"p": product}, pages); err != nil || !quote.Ready {
+		t.Fatalf("single-sided quote must require only one page: %v", err)
+	}
 }
