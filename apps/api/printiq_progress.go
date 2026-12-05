@@ -34,26 +34,27 @@ type printIQStepAttempt struct {
 }
 
 type printIQJournal struct {
-	ID            string
-	Fingerprint   string
-	Test          bool
-	Creator       string
-	Plans         []printIQMarketPlan
-	CustomerCode  string
-	PurchaseOrder *printIQArtworkUpload
-	Visuals       *printIQArtworkUpload
-	Artworks      map[string]*printIQArtworkUpload
-	Steps         map[string]*printIQSavedStep
-	CurrentStep   string
-	Resolutions   []printIQUploadResolution
-	Completed     bool
-	Superseded    bool
-	RunnerID      string
-	save          func() error
-	wait          func() error
-	waitRetry     func() error
-	recover       func(string, string, any) (any, bool)
-	validate      func(string, any) error
+	ID               string
+	Fingerprint      string
+	Test             bool
+	Creator          string
+	Plans            []printIQMarketPlan
+	CustomerCode     string
+	PurchaseOrder    *printIQArtworkUpload
+	Visuals          *printIQArtworkUpload
+	Artworks         map[string]*printIQArtworkUpload
+	Steps            map[string]*printIQSavedStep
+	CurrentStep      string
+	Resolutions      []printIQUploadResolution
+	Completed        bool
+	Superseded       bool
+	RunnerID         string
+	save             func() error
+	wait             func() error
+	waitRetry        func() error
+	recover          func(string, string, any) (any, bool)
+	validate         func(string, any) error
+	uncertainFailure func(*printIQSubmissionFailure) bool
 }
 
 func progressFailure(message string) *printIQSubmissionFailure {
@@ -188,7 +189,7 @@ func (j *printIQJournal) runOnce(key, step string, payload any, call func() (any
 		// Network/HTTP errors retain pending and require reconciliation.
 		message, explicit := failure.Body["printIqMessage"].(string)
 		lower := strings.ToLower(message)
-		if step == "GetQuoteQuestions" || failure.Body["requestNotSent"] == true || (explicit && strings.TrimSpace(message) != "" && !strings.Contains(lower, "timed out") && !strings.Contains(lower, "timeout") && !printIQFailureHasCreatedEntity(step, response)) {
+		if (j.uncertainFailure == nil || !j.uncertainFailure(failure)) && (step == "GetQuoteQuestions" || failure.Body["requestNotSent"] == true || (explicit && strings.TrimSpace(message) != "" && !strings.Contains(lower, "timed out") && !strings.Contains(lower, "timeout") && !printIQFailureHasCreatedEntity(step, response))) {
 			saved.State = "failed"
 		}
 	}

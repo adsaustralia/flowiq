@@ -311,7 +311,7 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
           </div>
           {!readOnly && <div className="flex flex-wrap gap-2">
             <Button type="submit" variant="secondary">Save campaign</Button>
-            <Button type="button" className="fusion-primary" disabled={!campaignId || !quote?.ready || !quote.fingerprint || !deliveryDate || !name.trim()} onClick={() => void save(true)}>Submit for ADS review</Button>
+            <Button type="button" className="fusion-primary" disabled={!campaignId || !quote?.submissionReady || !quote.fingerprint || !deliveryDate || !name.trim()} onClick={() => void save(true)}>Submit for ADS review</Button>
           </div>}
         </div>
       </fieldset>

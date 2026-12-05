@@ -12,7 +12,7 @@ export type ProductLine = { productId: string; multipleKinds: boolean; kinds: Pr
 export type ProductQuote = {
   fingerprint: string;
   lines: (ProductSpec & { quantity: number; cents: number | null; issue?: string; artworkWarnings: (string[] | null)[] })[];
-  totalCents: number; ready: boolean;
+  totalCents: number; ready: boolean; submissionReady: boolean;
 };
 export type ProductCampaign = {
   id: string; name: string; reference: string; deliveryDate: string; status: 'draft' | 'submitted';

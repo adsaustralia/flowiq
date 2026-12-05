@@ -13,6 +13,7 @@ type printIQMarketPlan struct {
 	Freight          float64
 	DeliveryPayloads []map[string]any
 	CalculateFreight bool
+	QuoteDefaults    map[string]any
 }
 
 func printIQMarketDueDate(raw, market string) (string, error) {

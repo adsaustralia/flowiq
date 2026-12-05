@@ -70,11 +70,26 @@ func TestProductQuoteFingerprint(t *testing.T) {
 	}
 }
 
+func TestProductSubmissionWithoutPricing(t *testing.T) {
+	product := catalogueProduct{productSpec: productSpec{ID: "p", Name: "Unpriced product", Sides: "SS"}}
+	for _, assigned := range []string{"", "file:1"} {
+		lines := []productCampaignLine{{ProductID: "p", Kinds: []productKind{{Quantity: 1, Artwork: assigned}}}}
+		quote, err := productQuoteFor(lines, map[string]catalogueProduct{"p": product}, map[string]productArtworkPage{"file:1": {}})
+		if err != nil || quote.SubmissionReady != (assigned != "") || quote.Ready || quote.Lines[0].Cents != nil {
+			t.Fatalf("unpriced submission readiness is incorrect: %+v %v", quote, err)
+		}
+	}
+}
+
 func testTypeCProductCampaigns(t *testing.T, app *app, request func(string, string, string, any, bool) *httptest.ResponseRecorder, tenant string) {
 	creates, accepts, products, failures := 0, 0, 0, 0
 	rejectedName, rejectedStep, lastCode := "", "", ""
 	uploads := map[string]string{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && r.URL.Path == "/api/v1/odata/Customers" {
+			_ = json.NewEncoder(w).Encode(map[string]any{"value": []any{map[string]any{"Contacts": []any{map[string]any{"Id": 1, "AddressId": 2, "Active": true, "IsDeliveryDefault": true}}, "Addresses": []any{map[string]any{"Id": 2, "Active": true, "PostCode": "3144"}}}}})
+			return
+		}
 		var p map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&p)
 		response := map[string]any{"IsError": false}
@@ -90,6 +105,9 @@ func testTypeCProductCampaigns(t *testing.T, app *app, request func(string, stri
 		case "CreateQuoteWithDelivery":
 			creates++
 			products = 1
+			if valueAtPath(p, "Address", "AddressKey") != float64(2) || valueAtPath(p, "QuoteContact", "ContactKey") != float64(1) {
+				t.Errorf("missing customer defaults: %#v", p)
+			}
 			if p["CustomerCode"] != "C" || p["Accept"] != "false" || p["TargetQuoteFreightPrice"] != nil {
 				t.Errorf("incorrect Type C quote: %#v", p)
 			}
@@ -222,6 +240,25 @@ func testTypeCProductCampaigns(t *testing.T, app *app, request func(string, stri
 		ok(request("user", "PUT", endpoint, payload, false), 200, &created)
 		if created.Campaign.Status != "submitted" || created.Campaign.Quote.TotalCents != 7500 {
 			t.Fatalf("updated quote was not submitted: %+v", created.Campaign)
+		}
+	})
+
+	t.Run("submission without catalogue pricing", func(t *testing.T) {
+		var catalogue struct{ Products []catalogueProduct }
+		ok(request("super_admin", "PUT", base+"catalogue"+query, catalogueProduct{productSpec: productSpec{Name: "Unpriced service", Service: true, Sides: "SS"}}, false), 200, &catalogue)
+		var id string
+		for _, product := range catalogue.Products {
+			if product.Name == "Unpriced service" {
+				id = product.ID
+			}
+		}
+		payload := map[string]any{"name": "Unpriced ADS review", "deliveryDate": "2027-01-04", "lines": []productCampaignLine{{ProductID: id, Kinds: []productKind{{Quantity: 1}}}}}
+		var created struct{ Campaign productCampaign }
+		ok(request("user", "POST", base+"product-campaigns", payload, false), 200, &created)
+		payload["submit"], payload["revision"], payload["quoteFingerprint"] = true, created.Campaign.Revision, created.Campaign.Quote.Fingerprint
+		ok(request("user", "PUT", base+"product-campaigns/"+created.Campaign.ID, payload, false), 200, &created)
+		if created.Campaign.Status != "submitted" || created.Campaign.QuoteNo == "" || created.Campaign.Quote.Lines[0].Cents != nil {
+			t.Fatalf("unpriced campaign was not submitted: %+v", created.Campaign)
 		}
 	})
 
@@ -403,7 +440,7 @@ func TestDoubleSidedProductArtwork(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			lines := []productCampaignLine{{ProductID: "p", Kinds: []productKind{{Quantity: 1, Artwork: tc.front, BackArtwork: tc.back, SameArtworkBothSides: tc.same}}}}
 			quote, err := productQuoteFor(lines, map[string]catalogueProduct{"p": product}, pages)
-			if err != nil || quote.Ready != tc.ready {
+			if err != nil || quote.Ready != tc.ready || quote.SubmissionReady != tc.ready {
 				t.Fatalf("ready=%v error=%v, want ready=%v", quote.Ready, err, tc.ready)
 			}
 		})

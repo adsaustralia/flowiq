@@ -18,6 +18,49 @@ import (
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 )
 
+func (o *optionService) typeCQuoteDefaults(customerCode string) (map[string]any, error) {
+	filter := url.QueryEscape("Code eq '" + strings.ReplaceAll(customerCode, "'", "''") + "'")
+	customers, err := o.fetchAllODataPages(o.baseURL + "/api/v1/odata/Customers?$filter=" + filter + "&$expand=Addresses,Contacts")
+	if err != nil || len(customers) != 1 {
+		return nil, fmt.Errorf("Could not load PrintIQ delivery defaults for customer %s", customerCode)
+	}
+	return typeCQuoteDefaults(customers[0])
+}
+
+func typeCQuoteDefaults(customer map[string]any) (map[string]any, error) {
+	contacts, _ := customer["Contacts"].([]any)
+	addresses, _ := customer["Addresses"].([]any)
+	for _, raw := range contacts {
+		contact, _ := raw.(map[string]any)
+		if contact["Active"] != true || contact["IsDeliveryDefault"] != true || isZeroValue(contact["Id"]) {
+			continue
+		}
+		for _, rawAddress := range addresses {
+			address, _ := rawAddress.(map[string]any)
+			if address["Active"] != true || isZeroValue(address["Id"]) || printIQStringValue(address["Id"]) != printIQStringValue(contact["AddressId"]) || strings.TrimSpace(printIQStringValue(address["PostCode"])) == "" {
+				continue
+			}
+			quoteAddress := map[string]any{"AddressKey": address["Id"]}
+			for source, target := range map[string]string{"Name": "AddressName", "Address1": "AddressLine1", "Address2": "AddressLine2", "Address3": "AddressLine3", "City": "City", "Country": "Country", "PostCode": "PostCode"} {
+				setStringIfPresent(quoteAddress, target, printIQStringValue(address[source]))
+			}
+			if !isZeroValue(address["StateID"]) {
+				quoteAddress["StateID"] = address["StateID"]
+			}
+			quoteContact := map[string]any{"ContactKey": contact["Id"]}
+			for _, key := range []string{"FirstName", "Surname", "Email", "Phone", "Mobile"} {
+				setStringIfPresent(quoteContact, key, printIQStringValue(contact[key]))
+			}
+			defaults := map[string]any{"Address": quoteAddress, "DeliveryContact": quoteContact, "QuoteContact": quoteContact}
+			if manager := printIQStringValue(customer["AccountManagerId"]); manager != "" && manager != "00000000-0000-0000-0000-000000000000" {
+				defaults["AccountManagerID"] = manager
+			}
+			return defaults, nil
+		}
+	}
+	return nil, fmt.Errorf("Configure a default delivery contact with an active address and postcode in PrintIQ for this customer")
+}
+
 func typeCPrintIQPlan(c productCampaign, tenant TenantRecord, user AuthUser) printIQMarketPlan {
 	plan := printIQMarketPlan{Market: "Type C", CalculateFreight: true, Values: orderFormValues{
 		CampaignName: c.Name, CustomerReference: c.Reference, DueDate: c.DeliveryDate,
@@ -178,8 +221,8 @@ func (a *app) submitTypeCProductCampaign(w http.ResponseWriter, r *http.Request,
 		}
 	} else {
 		input.Quote, err = a.productQuote(ctx, tenant.ID, c.ID, input.Lines, conn)
-		if err != nil || !input.Quote.Ready || input.DeliveryDate == "" || strings.TrimSpace(tenant.Code) == "" {
-			productError(w, 400, "Complete pricing, artwork, delivery date and client code before submitting")
+		if err != nil || !input.Quote.SubmissionReady || input.DeliveryDate == "" || strings.TrimSpace(tenant.Code) == "" {
+			productError(w, 400, "Complete artwork, delivery date and client code before submitting")
 			return
 		}
 		if fingerprint == "" || input.Quote.Fingerprint != fingerprint {
@@ -188,6 +231,11 @@ func (a *app) submitTypeCProductCampaign(w http.ResponseWriter, r *http.Request,
 		}
 		input.CreatedBy = c.CreatedBy
 		plan := typeCPrintIQPlan(input, tenant, user)
+		plan.QuoteDefaults, err = a.optionService.typeCQuoteDefaults(tenant.Code)
+		if err != nil {
+			productError(w, 400, err.Error())
+			return
+		}
 		artworks, err := a.typeCPrintIQArtworks(ctx, conn, tenant.ID, c.ID, plan.Products)
 		if err != nil {
 			productError(w, 400, err.Error())
@@ -205,9 +253,22 @@ func (a *app) submitTypeCProductCampaign(w http.ResponseWriter, r *http.Request,
 	}
 	journal.Plans[0].Values.DueDate = c.DeliveryDate
 	journal.Plans[0].Values.CreatedByDisplayName = c.CreatedBy
+	journal.uncertainFailure = func(failure *printIQSubmissionFailure) bool {
+		message := strings.ToLower(printIQStringValue(failure.Body["printIqMessage"]))
+		return strings.Contains(message, "object reference not set") || strings.Contains(message, "nullable object must have a value")
+	}
 	journal.save = func() error {
 		_, err := conn.Exec(ctx, `UPDATE type_c_product_campaigns SET printiq_progress=$3,updated_at=NOW() WHERE id=$1 AND tenant_id=$2`, c.ID, tenant.ID, journal)
 		return err
+	}
+	for _, step := range journal.Steps {
+		if step.State == "failed" && step.Failure != nil && journal.uncertainFailure(step.Failure) {
+			step.State = "pending"
+			if err := journal.save(); err != nil {
+				productError(w, 503, "Could not save PrintIQ reconciliation state")
+				return
+			}
+		}
 	}
 	if err := refreshTypeCPrintIQNames(ctx, conn, tenant.ID, c, journal); err != nil {
 		productError(w, 409, err.Error())

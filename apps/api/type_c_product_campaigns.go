@@ -35,10 +35,11 @@ type productQuoteLine struct {
 	ArtworkWarnings [][]string `json:"artworkWarnings"`
 }
 type productQuote struct {
-	Fingerprint string             `json:"fingerprint"`
-	Lines       []productQuoteLine `json:"lines"`
-	TotalCents  int64              `json:"totalCents"`
-	Ready       bool               `json:"ready"`
+	Fingerprint     string             `json:"fingerprint"`
+	Lines           []productQuoteLine `json:"lines"`
+	TotalCents      int64              `json:"totalCents"`
+	Ready           bool               `json:"ready"`
+	SubmissionReady bool               `json:"submissionReady"`
 }
 type productCampaign struct {
 	ID                string                `json:"id"`
@@ -66,7 +67,7 @@ func scanProductCampaign(row pgx.Row) (productCampaign, error) {
 }
 
 func productQuoteFor(lines []productCampaignLine, catalogue map[string]catalogueProduct, artwork map[string]productArtworkPage) (productQuote, error) {
-	quote := productQuote{Lines: []productQuoteLine{}, Ready: len(lines) > 0}
+	quote := productQuote{Lines: []productQuoteLine{}, Ready: len(lines) > 0, SubmissionReady: len(lines) > 0}
 	if len(lines) > 100 {
 		return quote, errors.New("A campaign can contain up to 100 products")
 	}
@@ -100,6 +101,7 @@ func productQuoteFor(lines []productCampaignLine, catalogue map[string]catalogue
 			}
 			if kind.Artwork == "" {
 				quote.Ready = false
+				quote.SubmissionReady = false
 			}
 			if spec.Sides != "DS" {
 				line.ArtworkWarnings[i] = front
@@ -113,6 +115,7 @@ func productQuoteFor(lines []productCampaignLine, catalogue map[string]catalogue
 			}
 			if kind.BackArtwork == kind.Artwork && kind.Artwork != "" {
 				quote.Ready = false
+				quote.SubmissionReady = false
 				line.ArtworkWarnings[i] = append(line.ArtworkWarnings[i], "Back: choose another page or use front artwork on both sides")
 				continue
 			}
@@ -122,6 +125,7 @@ func productQuoteFor(lines []productCampaignLine, catalogue map[string]catalogue
 			}
 			if kind.BackArtwork == "" {
 				quote.Ready = false
+				quote.SubmissionReady = false
 			}
 			for _, warning := range back {
 				line.ArtworkWarnings[i] = append(line.ArtworkWarnings[i], "Back: "+warning)

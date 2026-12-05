@@ -85,6 +85,9 @@ func (a *app) submitPrintIQMarket(requestID string, campaign *campaignRecord, us
 	if plan.CalculateFreight {
 		delete(createQuotePayload, "TargetQuoteFreightPrice")
 	}
+	for key, value := range plan.QuoteDefaults {
+		createQuotePayload[key] = value
+	}
 	createQuoteResponse, failure := run(requestID, campaign, user, "CreateQuoteWithDelivery", createQuotePayload, a.optionService.createQuoteWithDelivery, firstProduct)
 	if failure != nil {
 		return result, failure
@@ -102,6 +105,9 @@ func (a *app) submitPrintIQMarket(requestID string, campaign *campaignRecord, us
 	getPriceResponses := make([]any, 0, len(sheetProducts)-1)
 	for _, product := range sheetProducts[1:] {
 		getPricePayload := buildPrintIQGetPricePayload(plan.Values, product, quoteNo, customerCode)
+		if plan.QuoteDefaults != nil {
+			getPricePayload["Deliveries"] = []map[string]any{{"Quantity": product.Quantity, "DestinationAddress": plan.QuoteDefaults["Address"], "DestinationContact": plan.QuoteDefaults["DeliveryContact"]}}
+		}
 		getPricePayloads = append(getPricePayloads, getPricePayload)
 		getPriceResponse, failure := run(requestID, campaign, user, "GetPrice", getPricePayload, a.optionService.getPrice, product)
 		if failure != nil {

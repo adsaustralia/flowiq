@@ -3,10 +3,41 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
 )
+
+func TestTypeCQuoteDeliveryDefaults(t *testing.T) {
+	customer := map[string]any{"AccountManagerId": "customer-manager", "Contacts": []any{map[string]any{"Id": 7, "AddressId": 8, "Active": true, "IsDeliveryDefault": true, "Email": "customer@example.test"}}, "Addresses": []any{map[string]any{"Id": 8, "Active": true, "Address1": "Customer address", "Country": "Australia", "StateID": 7, "PostCode": "3144"}}}
+	defaults, err := typeCQuoteDefaults(customer)
+	if err != nil || valueAtPath(defaults, "Address", "AddressKey") != 8 || valueAtPath(defaults, "QuoteContact", "ContactKey") != 7 || defaults["AccountManagerID"] != "customer-manager" {
+		t.Fatalf("incorrect customer defaults: %+v %v", defaults, err)
+	}
+	if valueAtPath(defaults, "Address", "AddressLine1") != "Customer address" || valueAtPath(defaults, "Address", "PostCode") != "3144" || valueAtPath(defaults, "DeliveryContact", "Email") != "customer@example.test" {
+		t.Fatal("delivery address and contact details must be supplied to PrintIQ")
+	}
+	customer["Addresses"] = []any{map[string]any{"Id": 9, "Active": true, "PostCode": "3144"}}
+	if _, err := typeCQuoteDefaults(customer); err == nil {
+		t.Fatal("must not choose an unrelated delivery address")
+	}
+}
+
+func TestTypeCNullReferenceNeverAutomaticallyRetries(t *testing.T) {
+	journal := &printIQJournal{Steps: map[string]*printIQSavedStep{}, save: func() error { return nil }}
+	journal.uncertainFailure = func(f *printIQSubmissionFailure) bool {
+		return strings.Contains(printIQStringValue(f.Body["printIqMessage"]), "Object reference")
+	}
+	calls := 0
+	_, failure := journal.run("Type C:0", "CreateQuoteWithDelivery", map[string]any{}, func() (any, *printIQSubmissionFailure) {
+		calls++
+		return map[string]any{"IsError": true}, &printIQSubmissionFailure{Body: map[string]any{"printIqMessage": "Object reference not set to an instance of an object."}}
+	})
+	if failure == nil || calls != 1 || journal.Steps["Type C:0"].State != "pending" {
+		t.Fatal("server exceptions may have created a quote and must not be replayed")
+	}
+}
 
 func TestTypeCPrintIQProducts(t *testing.T) {
 	c := productCampaign{Name: "Campaign", Reference: "Ref", DeliveryDate: "2027-01-04",
