@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { CheckCircle2, Image, Pencil, Plus, Save, Send, Trash2, Upload } from 'lucide-react';
 import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@flowiq/ui';
 import { apiFetchJson, getApiAuthToken } from '../services/apiClient';
 import { buildApiUrl } from '../services/apiBase';
-import { currency, dimensions, matchesProductSearch, ProductArtwork, ProductCampaign, productField, ProductKind, ProductLine, productPanel, ProductQuote, ProductSpec } from './productTypes';
+import { currency, dimensions, ProductArtwork, ProductCampaign, ProductLine, productPanel, ProductQuote, ProductSpec } from './productTypes';
+import { TypeCProductDialog } from './TypeCProductDialog';
 
-const newKind = (number: number): ProductKind => ({ name: `Kind ${number}`, quantity: 1, artwork: '' });
 const localError = (error: unknown) => error instanceof Error ? error.message : 'The request failed. Try again.';
 
 export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange, onBusyChange }: {
@@ -15,13 +16,12 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
   const [reference, setReference] = useState('');
   const [deliveryDate, setDeliveryDate] = useState('');
   const [products, setProducts] = useState<ProductSpec[]>([]);
-  const [selection, setSelection] = useState('');
-  const [productSearch, setProductSearch] = useState('');
+  const [productDraft, setProductDraft] = useState<ProductLine | null>(null);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [lines, setLines] = useState<ProductLine[]>([]);
   const [artwork, setArtwork] = useState<ProductArtwork[]>([]);
   const artworkInput = useRef<HTMLInputElement>(null);
   const [manageArtworkOpen, setManageArtworkOpen] = useState(false);
-  const [assignment, setAssignment] = useState<{ productId: string; kindIndex: number; side: 'artwork' | 'backArtwork' } | null>(null);
   const [artworkError, setArtworkError] = useState('');
   const [refreshingArtwork, setRefreshingArtwork] = useState(false);
   const [preview, setPreview] = useState<{ key: string; quote?: ProductQuote; error?: string }>();
@@ -96,18 +96,22 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
   const quoted = new Map(quote?.lines?.map(line => [line.id, line]));
   const productMap = new Map(products.map(product => [product.id, product]));
   const availableProducts = products.filter(product => !lines.some(line => line.productId === product.id));
-  const matchingProducts = availableProducts.filter(product => matchesProductSearch(product, productSearch));
   const pages = artwork.flatMap(file => file.pages.map(page => ({
     key: `${file.id}:${page.number}`, file, page,
   }))).map((entry, index) => ({ ...entry, label: `Creative${index + 1} · ${entry.file.name} · page ${entry.page.number}` }));
 
-  const assignedKind = assignment ? lines.find(line => line.productId === assignment.productId)?.kinds[assignment.kindIndex] : undefined;
-  const assignablePages = assignment?.side === 'backArtwork' ? pages.filter(page => page.key !== assignedKind?.artwork) : pages;
   const artworkLabel = (key?: string) => pages.find(page => page.key === key)?.label ?? (key ? 'Assigned artwork unavailable' : 'Artwork not assigned');
 
-  function patchLine(id: string, update: (line: ProductLine) => ProductLine) {
-    setNotice('');
-    setLines(current => current.map(line => line.productId === id ? update(line) : line));
+  function openProduct(line?: ProductLine) {
+    setEditingProductId(line?.productId ?? null);
+    setProductDraft(line ? { ...line, kinds: line.kinds.map(kind => ({ ...kind })) } : { productId: '', multipleKinds: false, kinds: [{ name: 'Kind 1', quantity: 1, artwork: '' }] });
+    void refreshArtwork();
+  }
+
+  function applyProduct() {
+    if (!productDraft || readOnly || busy) return;
+    setLines(current => editingProductId ? current.map(line => line.productId === editingProductId ? productDraft : line) : [...current, productDraft]);
+    setProductDraft(null); setNotice('');
   }
 
   async function save(submit = false) {
@@ -162,19 +166,6 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
     void refreshArtwork();
   }
 
-  function openArtworkAssignment(productId: string, kindIndex: number, side: 'artwork' | 'backArtwork' = 'artwork') {
-    setAssignment({ productId, kindIndex, side });
-    void refreshArtwork();
-  }
-
-  function assignArtwork(key: string) {
-    if (!assignment || readOnly || busy) return;
-    patchLine(assignment.productId, line => ({
-      ...line, kinds: line.kinds.map((kind, index) => index === assignment.kindIndex ? { ...kind, [assignment.side]: key } : kind),
-    }));
-    setAssignment(null);
-  }
-
   async function upload(files: File[]) {
     if (!campaignId || !files.length || readOnly) return;
     setManageArtworkOpen(true); setBusy(true); setArtworkError(''); setNotice('');
@@ -213,110 +204,65 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
   if (loading) return <p role="status">Loading product campaign…</p>;
   if (!ready) return <p role="alert">{error}</p>;
 
-  return <div className="grid gap-4">
-    {error && <p role="alert" className="text-rose-300">{error}</p>}
-    {notice && <p role="status">{notice}</p>}
-    <section className={productPanel + ' flex flex-wrap items-center gap-3'} aria-label="Campaign artwork">
-      <input ref={artworkInput} hidden type="file" accept=".pdf,application/pdf" multiple onChange={event => {
-        const files = Array.from(event.target.files ?? []); event.target.value = ''; void upload(files);
-      }} />
-      {!readOnly && <Button type="button" disabled={!campaignId || busy || refreshingArtwork} onClick={() => artworkInput.current?.click()}>Upload Artwork</Button>}
-      <Button type="button" variant="outline" disabled={!campaignId || busy || refreshingArtwork} onClick={openArtworkLibrary}>Manage Artwork ({pages.length})</Button>
-      {!campaignId && <p className="text-sm">Save the campaign first to upload artwork.</p>}
-    </section>
-    <form className={productPanel + ' grid gap-4'} onSubmit={event => { event.preventDefault(); void save(); }}>
-      <fieldset disabled={busy || readOnly} className="grid gap-4">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label>Campaign name<input className={productField} required maxLength={200} value={name} onChange={event => setName(event.target.value)} /></label>
-          <label>Reference or PO<input className={productField} maxLength={200} value={reference} onChange={event => setReference(event.target.value)} /></label>
-          <label>Required delivery date<input className={productField} type="date" value={deliveryDate} onChange={event => setDeliveryDate(event.target.value)} /></label>
-        </div>
-        {!readOnly && <div className="grid gap-2">
-          <label>Search products
-            <input className={productField} type="search" value={productSearch} placeholder="Name, SKU, stock, size or SS/DS"
-              onChange={event => { setProductSearch(event.target.value); setSelection(''); }}
-              onKeyDown={event => { if (event.key === 'Enter') event.preventDefault(); }} />
-          </label>
-          <div className="flex flex-wrap items-end gap-2">
-            <label className="min-w-0 flex-1">Product catalogue
-              <select className={productField} value={selection} onChange={event => setSelection(event.target.value)}>
-                <option value="">{!products.length ? 'No products configured' : !availableProducts.length ? 'All products added' : !matchingProducts.length ? 'No matching products' : 'Select a product'}</option>
-                {matchingProducts.map(product => <option key={product.id} value={product.id}>{product.name} · {dimensions(product)}</option>)}
-              </select>
-            </label>
-            <Button type="button" variant="outline" disabled={!selection} onClick={() => {
-              setLines(current => [...current, { productId: selection, multipleKinds: false, kinds: [newKind(1)] }]);
-              setSelection(''); setProductSearch('');
-            }}>Add Product</Button>
+  return <div className="flex flex-1 flex-col gap-4">
+    {error && <div role="alert" className="rounded-md border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">{error}</div>}
+    {notice && <div role="status" className="rounded-md border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">{notice}</div>}
+    <input ref={artworkInput} hidden type="file" accept=".pdf,application/pdf" multiple onChange={event => {
+      const files = Array.from(event.target.files ?? []); event.target.value = ''; void upload(files);
+    }} />
+    <form className="flex flex-1 flex-col gap-4" onSubmit={event => { event.preventDefault(); void save(); }}>
+      <section className={productPanel + ' grid gap-4'}>
+        <div className="grid items-center gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,300px)_auto]">
+          <label className="flex h-11 min-w-0 overflow-hidden rounded-lg border border-white/10 bg-slate-900/90 md:col-span-2 xl:col-span-3"><span className="inline-flex shrink-0 items-center whitespace-nowrap border-r border-white/10 px-3 text-xs font-semibold tracking-wide text-slate-300">Campaign Name</span><input className="min-w-0 flex-1 border-0 bg-slate-800/50 px-3 text-sm" required maxLength={200} placeholder="Campaign name" disabled={busy || readOnly} value={name} onChange={event => setName(event.target.value)} /></label>
+          <label className="flex h-11 min-w-0 overflow-hidden rounded-lg border border-white/10 bg-slate-900/90"><span className="inline-flex shrink-0 items-center whitespace-nowrap border-r border-white/10 px-3 text-xs font-semibold tracking-wide text-slate-300">Reference or PO</span><input className="min-w-0 flex-1 border-0 bg-slate-800/50 px-3 text-sm" maxLength={200} placeholder="PO Number" disabled={busy || readOnly} value={reference} onChange={event => setReference(event.target.value)} /></label>
+          <label className="flex h-11 min-w-0 overflow-hidden rounded-lg border border-white/10 bg-slate-900/90"><span className="inline-flex shrink-0 items-center whitespace-nowrap border-r border-white/10 px-3 text-xs font-semibold tracking-wide text-slate-300">Delivery Date</span><input className="min-w-0 flex-1 border-0 bg-transparent px-3 text-sm" type="date" disabled={busy || readOnly} value={deliveryDate} onChange={event => setDeliveryDate(event.target.value)} /></label>
+
+        <div className="flex flex-wrap justify-end gap-3 md:col-span-2 xl:col-span-1">
+          <div className="flex flex-wrap gap-2">
+            {!readOnly && <Button type="button" variant="outline" disabled={!campaignId || busy || refreshingArtwork} onClick={() => artworkInput.current?.click()}><Upload className="h-4 w-4" />Upload artwork</Button>}
+            <Button type="button" variant="outline" disabled={!campaignId || busy || refreshingArtwork} onClick={openArtworkLibrary}><Image className="h-4 w-4" />Manage artwork ({pages.length})</Button>
+            {!readOnly && <Button type="button" variant="secondary" className="border border-violet-300/40 bg-violet-600 font-semibold text-white hover:bg-violet-500" disabled={busy || !availableProducts.length} onClick={() => openProduct()}><Plus className="h-4 w-4" />Add product</Button>}
           </div>
-          {productSearch.trim() && <p className="text-sm text-slate-400" role="status">
-            {matchingProducts.length} {matchingProducts.length === 1 ? 'product matches' : 'products match'} your search.
-          </p>}
-        </div>}
-        {lines.map(line => {
-          const product = readOnly ? quoted.get(line.productId) : productMap.get(line.productId);
-          const priced = quoted.get(line.productId);
-          const kinds = line.multipleKinds ? line.kinds : line.kinds.slice(0, 1);
-          return <article key={line.productId} className="grid gap-3 rounded-lg border border-slate-700 p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div><h3 className="font-semibold">{product?.name ?? 'Catalogue product'}</h3>{product && <p className="text-sm text-slate-400">{dimensions(product)}{product.stock ? ' · ' + product.stock : ''}</p>}</div>
-              {!readOnly && <Button type="button" variant="outline" onClick={() => setLines(current => current.filter(item => item.productId !== line.productId))}>Remove product</Button>}
-            </div>
-            {!product?.service && <label className="flex items-center gap-2"><input type="checkbox" checked={line.multipleKinds} onChange={event => patchLine(line.productId, item => ({ ...item, multipleKinds: event.target.checked }))} />Use multiple Kinds</label>}
-            {kinds.map((kind, index) => <div key={index} className="grid gap-2 border-t border-slate-700 pt-2">
-              <div className="grid items-end gap-2 md:grid-cols-3">
-                {line.multipleKinds && <label>Kind {index + 1} name<input className={productField} required maxLength={200} value={kind.name} onChange={event => patchLine(line.productId, item => ({
-                  ...item, kinds: item.kinds.map((row, i) => i === index ? { ...row, name: event.target.value } : row),
-                }))} /></label>}
-                <label>Quantity<input className={productField} type="number" required min="1" max="1000000" value={kind.quantity || ''} onChange={event => patchLine(line.productId, item => ({
-                  ...item, kinds: item.kinds.map((row, i) => i === index ? { ...row, quantity: Number(event.target.value) } : row),
-                }))} /></label>
-              </div>
-              {!product?.service && <div className="grid gap-2 sm:grid-cols-2">
-                <div className="grid gap-1">
-                  {product?.sides === 'DS' && <strong className="text-sm">Front</strong>}
-                  <span className="break-all text-sm">{artworkLabel(kind.artwork)}</span>
-                  {!readOnly && <div><Button type="button" variant="outline" disabled={!campaignId}
-                    onClick={() => openArtworkAssignment(line.productId, index)}>{product?.sides === 'DS' ? 'Assign front artwork' : 'Assign Artwork'}</Button></div>}
-                </div>
-                {product?.sides === 'DS' && <div className="grid gap-1">
-                  <strong className="text-sm">Back</strong>
-                  <span className="break-all text-sm">{kind.sameArtworkBothSides ? 'Same artwork as front' : artworkLabel(kind.backArtwork)}</span>
-                  {!readOnly && <>
-                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(kind.sameArtworkBothSides)}
-                      onChange={event => patchLine(line.productId, item => ({ ...item, kinds: item.kinds.map((row, i) =>
-                        i === index ? { ...row, sameArtworkBothSides: event.target.checked } : row) }))}
-                    />Use front artwork on both sides</label>
-                    {!kind.sameArtworkBothSides && <div><Button type="button" variant="outline" disabled={!campaignId}
-                      onClick={() => openArtworkAssignment(line.productId, index, 'backArtwork')}>Assign back artwork</Button></div>}
-                  </>}
-                </div>}
-              </div>}
-              {priced?.artworkWarnings?.[index]?.map(warning => <p className="text-sm text-amber-200" key={warning}>{warning}</p>)}
-              {line.multipleKinds && index > 0 && !readOnly && <div><Button type="button" size="sm" variant="outline" onClick={() => patchLine(line.productId, item => ({ ...item, kinds: item.kinds.filter((_, i) => index !== i) }))}>Remove Kind</Button></div>}
-            </div>)}
-            <div className="flex flex-wrap justify-between gap-2">
-              {line.multipleKinds && !readOnly && <Button type="button" variant="outline" disabled={line.kinds.length >= 100} onClick={() => patchLine(line.productId, item => {
-                let number = item.kinds.length + 1;
-                while (item.kinds.some(kind => kind.name === `Kind ${number}`)) number++;
-                return { ...item, kinds: [...item.kinds, newKind(number)] };
-              })}>Add Kind</Button>}
-              <strong>{priced?.cents != null ? currency.format(priced.cents / 100) : priced?.issue || 'Price pending'}</strong>
-            </div>
-          </article>;
-        })}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div aria-live="polite">
-            {current?.error ? <p role="alert">{current.error}</p> : quote ? <strong>{quote.lines?.some(line => line.cents === null) ? 'Priced subtotal' : 'Total'} · {currency.format(quote.totalCents / 100)} ex GST</strong> : lines.length ? 'Calculating…' : null}
-          </div>
-          {!readOnly && <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="secondary">Save campaign</Button>
-            <Button type="button" className="fusion-primary" disabled={!campaignId || !quote?.submissionReady || !quote.fingerprint || !deliveryDate || !name.trim()} onClick={() => void save(true)}>Submit for ADS review</Button>
-          </div>}
         </div>
-      </fieldset>
-      {campaign?.status === 'submitted' ? <p role="status">Submitted for ADS review. PrintIQ quote: {campaign.quoteNo || 'Previously submitted'}{campaign.jobNos?.length ? ` · Jobs: ${campaign.jobNos.join(', ')}` : ''}</p> : campaign?.submissionStarted && <Button type="button" disabled={busy} onClick={() => void save(true)}>Resume PrintIQ submission</Button>}
+        </div>
+      </section>
+      {lines.length > 0 && <section className={productPanel} aria-label="Campaign products">
+        <div className="overflow-x-auto rounded-md border border-slate-700">
+          <table className="dense-table w-full min-w-[840px] table-fixed border-collapse text-sm">
+            <colgroup><col className="w-[28%]" /><col className="w-[10%]" /><col /><col className="w-[13%]" />{!readOnly && <col className="w-[100px]" />}</colgroup>
+            <thead className="bg-slate-950 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-300"><tr>{['Product', 'Quantity', 'Artwork', 'Price (ex GST)', ...(!readOnly ? ['Action'] : [])].map(label => <th key={label} scope="col" className="border-b border-slate-700 px-4 py-3 text-left">{label}</th>)}</tr></thead>
+            <tbody>{lines.map(line => {
+              const product = readOnly ? quoted.get(line.productId) : productMap.get(line.productId);
+              const priced = quoted.get(line.productId);
+              const kinds = line.multipleKinds ? line.kinds : line.kinds.slice(0, 1);
+              const warnings = priced?.artworkWarnings?.flatMap((warnings, index) => (warnings || []).map(warning => `${line.multipleKinds ? kinds[index]?.name + ': ' : ''}${warning}`)) || [];
+              return <tr key={line.productId} className="border-t border-slate-700 bg-slate-900 align-top even:bg-slate-800/50">
+                <td className="px-4 py-3"><strong className="block break-words font-semibold">{product?.name ?? 'Catalogue product'}</strong>{product && <span className="mt-1 block text-xs text-slate-400">{dimensions(product)}</span>}</td>
+                <td className="px-4 py-3"><strong className="font-semibold">{kinds.reduce((total, kind) => total + kind.quantity, 0)}</strong>{line.multipleKinds && <span className="mt-1 block text-xs text-slate-400">{kinds.length} kinds</span>}</td>
+                <td className="px-4 py-3">
+                  {product?.service ? <span className="text-slate-400">Not required</span> : <div className="grid gap-2">{kinds.map((kind, index) => <div key={index} className="min-w-0">
+                    {line.multipleKinds && <span className="mb-0.5 block text-xs font-semibold">{kind.name} · Qty {kind.quantity}</span>}
+                    <span className="block truncate" title={artworkLabel(kind.artwork)}>{product?.sides === 'DS' ? 'Front: ' : ''}{artworkLabel(kind.artwork)}</span>
+                    {product?.sides === 'DS' && <span className="mt-0.5 block truncate text-slate-400" title={kind.sameArtworkBothSides ? 'Same artwork as front' : artworkLabel(kind.backArtwork)}>Back: {kind.sameArtworkBothSides ? 'Same artwork as front' : artworkLabel(kind.backArtwork)}</span>}
+                  </div>)}</div>}
+                  {warnings.length > 0 && <details className="mt-2 text-xs text-amber-200"><summary className="cursor-pointer">Artwork checks ({warnings.length})</summary><ul className="mt-1 grid gap-1">{warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></details>}
+                </td>
+                <td className="px-4 py-3">{priced?.cents != null ? <strong className="font-semibold">{currency.format(priced.cents / 100)}</strong> : <span className="text-slate-400" title={priced?.issue}>Pending</span>}</td>
+                {!readOnly && <td className="px-2 py-2"><div className="flex gap-1"><Button type="button" size="sm" variant="ghost" disabled={busy} aria-label={`Edit ${product?.name || 'product'}`} title="Edit product" onClick={() => openProduct(line)}><Pencil className="h-4 w-4" /></Button><Button type="button" size="sm" variant="ghost" disabled={busy} aria-label={`Remove ${product?.name || 'product'}`} title="Remove product" onClick={() => { setLines(current => current.filter(item => item.productId !== line.productId)); setNotice(''); }}><Trash2 className="h-4 w-4" /></Button></div></td>}
+              </tr>;
+            })}
+            </tbody>
+          </table>
+        </div>
+      </section>}
+        <div className="mt-auto flex flex-wrap items-center justify-end gap-4 pt-4">
+          <div aria-live="polite" className="mr-auto text-sm">{current?.error ? <p role="alert" className="text-rose-300">{current.error}</p> : quote?.lines.some(line => line.cents != null) ? <strong>{quote.lines.some(line => line.cents === null) ? 'Priced subtotal' : 'Total'} · {currency.format(quote.totalCents / 100)} ex GST</strong> : null}</div>
+          {!readOnly && <div className="flex flex-wrap gap-2"><Button type="submit" variant="outline" disabled={busy}><Save className="h-4 w-4" />Save campaign</Button><Button type="button" className="fusion-primary" disabled={busy || !campaignId || !quote?.submissionReady || !quote.fingerprint || !deliveryDate || !name.trim()} onClick={() => void save(true)}><Send className="h-4 w-4" />Submit for ADS review</Button></div>}
+          {campaign?.submissionStarted && campaign.status !== 'submitted' && <Button type="button" disabled={busy} onClick={() => void save(true)}>Resume PrintIQ submission</Button>}
+        </div>
+      {campaign?.status === 'submitted' && <section role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200"><CheckCircle2 className="h-5 w-5 shrink-0" /><strong>Submitted for ADS review</strong>{campaign.quoteNo && <span>Quote: {campaign.quoteNo}</span>}{campaign.jobNos?.length > 0 && <span>Jobs: {campaign.jobNos.join(', ')}</span>}</section>}
     </form>
+    <TypeCProductDialog line={productDraft} products={products.filter(product => product.id === editingProductId || availableProducts.some(available => available.id === product.id))} pages={pages} editing={Boolean(editingProductId)} campaignSaved={Boolean(campaignId)} onChange={setProductDraft} onClose={() => setProductDraft(null)} onSave={applyProduct} />
     <Dialog open={manageArtworkOpen} onOpenChange={open => { setManageArtworkOpen(open); if (!open) setPDF(null); }}>
       <DialogContent className="max-h-[85vh] overflow-y-auto" style={{ width: 'min(calc(100vw - 2rem), 52rem)' }}>
         <DialogHeader>
@@ -342,21 +288,6 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
         </div>}
       </DialogContent>
     </Dialog>
-    <Dialog open={Boolean(assignment)} onOpenChange={open => { if (!open) setAssignment(null); }}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto" style={{ width: 'min(calc(100vw - 2rem), 42rem)' }}>
-        <DialogHeader><DialogTitle>{assignment?.side === 'backArtwork' ? 'Assign back artwork' : 'Assign Artwork'}</DialogTitle><DialogDescription>Choose a PDF page from this campaign’s library.</DialogDescription></DialogHeader>
-        {artworkError && <p role="alert">{artworkError}</p>}
-        {refreshingArtwork && <p role="status">Loading artwork…</p>}
-        {!assignablePages.length && !refreshingArtwork && <p>{pages.length ? 'Upload another page or use the front artwork on both sides.' : 'No artwork pages are available. Upload a PDF first.'}</p>}
-        <div className="grid gap-2">
-          {assignablePages.map(({ key, label }) => <Button key={key} type="button" variant="outline" className="h-auto justify-start whitespace-normal break-all text-left"
-            onClick={() => assignArtwork(key)}>{label}</Button>)}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={() => assignArtwork('')}>Clear assignment</Button>
-          <Button type="button" variant="outline" disabled={refreshingArtwork} onClick={() => { setAssignment(null); openArtworkLibrary(); }}>Manage Artwork</Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+
   </div>;
 }

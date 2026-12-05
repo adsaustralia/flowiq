@@ -229,7 +229,7 @@ export function TypeCWorkspace({ tenant, tenants, view, campaignId, onNavigate, 
   return <AdminWorkspaceShell
     activeSection={settings ? 'settings' : view === 'users' ? 'users' : view === 'tenants' ? 'tenants' : 'landing'}
     canAccessManagement={manager} canAccessPrintingCosts={false} canAccessShippingCosts={superAdmin}
-    pageTitle={title} topBarActions={<div className="fusion-theme-switch"><DashboardThemeSelect /></div>} actionTargetRef={setActionTarget}
+    pageTitle={title} topBarActions={editor ? <Button size="sm" variant="ghost" disabled={busy || productBusy} onClick={() => leaveCampaign(() => onNavigate('landing'))}><ArrowLeft className="h-4 w-4" />Campaigns</Button> : dashboard ? <div className="fusion-theme-switch"><DashboardThemeSelect /></div> : undefined} actionTargetRef={setActionTarget}
     headerSubtitle={<>Instant quotes <strong>Instant proofing</strong></>}
     onOpenHome={() => leaveCampaign(() => onNavigate('home'))} onOpenLanding={() => leaveCampaign(() => onNavigate('landing'))}
     onOpenSettings={superAdmin ? () => openSettings(productEditor) : undefined}
@@ -243,9 +243,9 @@ export function TypeCWorkspace({ tenant, tenants, view, campaignId, onNavigate, 
     <EmbeddedWorkspaceContext.Provider value={{ actionTarget }}>
       {view === 'users' && manager ? <UserManagementScreen hideTenantPicker primaryActionClassName="fusion-primary h-10 px-5" tenantId={tenant.id} onBack={() => leaveCampaign(() => onNavigate('landing'))} /> :
         view === 'tenants' && superAdmin ? <TenantManagementScreen primaryActionClassName="fusion-primary h-10 px-5" onBack={() => leaveCampaign(() => onNavigate('landing'))} onTenantsChanged={onTenantsChanged} /> :
-        <div className="dense-main flex min-h-0 flex-1 flex-col gap-4 text-slate-100">
+        <div className={`dense-main flex flex-1 flex-col gap-4 text-slate-100 ${productEditor ? 'min-h-full' : 'min-h-0'}`}>
           {excelEditor ? <section className="rev360-panel rounded-xl border border-slate-700 bg-slate-900 p-5">
-            {editor ? <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><FusionLogo compact /><Button type="button" variant="secondary" disabled={busy} onClick={() => leaveCampaign(() => onNavigate('landing'))}><ArrowLeft className="h-4 w-4" />Dashboard</Button></div> : null}
+            <div className="mb-4"><FusionLogo compact /></div>
             <div className="flex items-start gap-3"><FileSpreadsheet className="mt-1 h-6 w-6 shrink-0 text-violet-300" /><div className="min-w-0">
               <h2 className="break-words text-xl font-bold">{openingCampaign ? 'Campaign details' : campaignName || 'Create Campaign'}</h2>
             </div></div>
@@ -253,7 +253,6 @@ export function TypeCWorkspace({ tenant, tenants, view, campaignId, onNavigate, 
           {error ? <div role="alert" className="rounded-md border border-rose-400/40 bg-rose-500/10 p-3 text-sm text-rose-200">{error}</div> : null}
           {notice ? <div role="status" className="rounded-md border border-emerald-400/30 bg-emerald-500/10 p-3 text-sm text-emerald-200">{notice}</div> : null}
           {dashboard ? <TypeCDashboard onCreateProducts={() => onNavigate('quote', 'product:new')} tenantSelector={tenantSelector} campaigns={campaigns} loading={loading} busy={busy} onCreate={createCampaign} onOpen={id => { setCampaign(null); setFile(null); setPreview(null); setDirty(false); setLoading(true); setError(''); setNotice(''); onNavigate('quote', id); }} onDownload={saved => void downloadCampaign(saved)} /> : productEditor ? <>
-            <div><Button type="button" variant="secondary" disabled={productBusy} onClick={() => leaveCampaign(() => onNavigate('landing'))}><ArrowLeft className="h-4 w-4" />Dashboard</Button></div>
             <TypeCProductCampaign key={campaignId} campaignId={productId} query={query} onDirtyChange={setProductDirty} onBusyChange={setProductBusy} onSaved={id => onNavigate('quote', 'product:' + id)} />
           </> : excelEditor && (loading || (openingCampaign && !error)) ? <div role="status" className="flex items-center gap-2 p-6"><LoaderCircle className="h-5 w-5 animate-spin" />Loading campaign...</div> : openingCampaign ? null : settings ? <>
             {productSettings ? <TypeCProductCatalogue query={query} /> : <>
