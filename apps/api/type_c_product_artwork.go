@@ -112,12 +112,16 @@ func readProductPDF(ctx context.Context, pdf []byte) ([]productArtworkPage, erro
 	return parseProductBoxes(output, count)
 }
 
-func (a *app) productArtwork(ctx context.Context, tenant, id string) ([]productArtworkFile, error) {
+func (a *app) productArtwork(ctx context.Context, tenant, id string, dbs ...productDB) ([]productArtworkFile, error) {
 	files := []productArtworkFile{}
 	if id == "" {
 		return files, nil
 	}
-	rows, err := a.authStore.pool.Query(ctx, `SELECT f.id,f.name,f.pages FROM type_c_product_artwork f
+	var db productDB = a.authStore.pool
+	if len(dbs) > 0 {
+		db = dbs[0]
+	}
+	rows, err := db.Query(ctx, `SELECT f.id,f.name,f.pages FROM type_c_product_artwork f
         JOIN type_c_product_campaigns c ON c.id=f.campaign_id WHERE c.id=$1 AND c.tenant_id=$2 ORDER BY f.created_at,f.id`, id, tenant)
 	if err != nil {
 		return nil, err
@@ -211,7 +215,7 @@ func (a *app) handleProductArtwork(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(ctx)
-	if err := tx.QueryRow(ctx, `SELECT status FROM type_c_product_campaigns WHERE id=$1 AND tenant_id=$2 FOR UPDATE`, id, tenant.ID).Scan(&status); err != nil || status != "draft" {
+	if err := tx.QueryRow(ctx, `SELECT status FROM type_c_product_campaigns WHERE id=$1 AND tenant_id=$2 AND printiq_progress IS NULL FOR UPDATE`, id, tenant.ID).Scan(&status); err != nil || status != "draft" {
 		productError(w, 409, "Campaign is no longer editable")
 		return
 	}

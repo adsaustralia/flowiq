@@ -159,8 +159,12 @@ func (p catalogueProduct) price(quantity int64) (int64, error) {
 	}
 }
 
-func (a *app) productCatalogue(ctx context.Context, tenant string) ([]catalogueProduct, error) {
-	rows, err := a.authStore.pool.Query(ctx, `SELECT id,name,sku,stock,width_mm,height_mm,sides,service,pricing
+func (a *app) productCatalogue(ctx context.Context, tenant string, dbs ...productDB) ([]catalogueProduct, error) {
+	var db productDB = a.authStore.pool
+	if len(dbs) > 0 {
+		db = dbs[0]
+	}
+	rows, err := db.Query(ctx, `SELECT id,name,sku,stock,width_mm,height_mm,sides,service,pricing
         FROM type_c_products WHERE tenant_id=$1 ORDER BY name`, tenant)
 	if err != nil {
 		return nil, err

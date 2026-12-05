@@ -41,7 +41,7 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
     onBusyChange(busy);
     return () => onBusyChange(false);
   }, [busy, onBusyChange]);
-  const readOnly = campaign?.status === 'submitted';
+  const readOnly = campaign?.status === 'submitted' || Boolean(campaign?.submissionStarted);
   const route = '/api/type-c/product-campaigns' + (campaignId ? '/' + encodeURIComponent(campaignId) : '');
 
   function apply(saved: ProductCampaign) {
@@ -92,7 +92,7 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
   }, [ready, readOnly, lines.length, route, query, quoteBody, quoteKey]);
 
   const current = preview?.key === quoteKey ? preview : undefined;
-  const quote = readOnly ? campaign.quote : current?.quote;
+  const quote = readOnly ? campaign?.quote : current?.quote;
   const quoted = new Map(quote?.lines?.map(line => [line.id, line]));
   const productMap = new Map(products.map(product => [product.id, product]));
   const availableProducts = products.filter(product => !lines.some(line => line.productId === product.id));
@@ -127,6 +127,10 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
       if (!mounted.current) return;
       setError(localError(error));
       if (submit) {
+        try {
+          const { campaign: saved } = await apiFetchJson<{ campaign: ProductCampaign }>(route + query);
+          if (saved.submissionStarted && mounted.current) { apply(saved); return; }
+        } catch { /* Keep the original submission error visible. */ }
         // Invalidate the displayed quote until a fresh one can be reviewed.
         setPreview(undefined);
         try {
@@ -311,7 +315,7 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
           </div>}
         </div>
       </fieldset>
-      {readOnly && <p role="status">Submitted for ADS review. Quoted prices are saved.</p>}
+      {campaign?.status === 'submitted' ? <p role="status">Submitted for ADS review. PrintIQ quote: {campaign.quoteNo || 'Previously submitted'}{campaign.jobNos?.length ? ` · Jobs: ${campaign.jobNos.join(', ')}` : ''}</p> : campaign?.submissionStarted && <Button type="button" disabled={busy} onClick={() => void save(true)}>Resume PrintIQ submission</Button>}
     </form>
     <Dialog open={manageArtworkOpen} onOpenChange={open => { setManageArtworkOpen(open); if (!open) setPDF(null); }}>
       <DialogContent className="max-h-[85vh] overflow-y-auto" style={{ width: 'min(calc(100vw - 2rem), 52rem)' }}>

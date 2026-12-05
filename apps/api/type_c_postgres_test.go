@@ -40,6 +40,8 @@ func TestTypeCPostgresIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.ConnConfig.RuntimeParams["search_path"] = schema
+	// Submission must complete without acquiring a second pool connection.
+	cfg.MaxConns = 1
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -139,7 +141,7 @@ func TestTypeCPostgresIsolation(t *testing.T) {
 		api.routes().ServeHTTP(rec, req)
 		return rec
 	}
-	t.Run("product catalogue", func(t *testing.T) { testTypeCProductCampaigns(t, request, tenants["C"].ID) })
+	t.Run("product catalogue", func(t *testing.T) { testTypeCProductCampaigns(t, api, request, tenants["C"].ID) })
 	for _, who := range []string{"A", "B"} {
 		for _, endpoint := range []string{"rates", "preview", "export", "campaigns"} {
 			method := "GET"

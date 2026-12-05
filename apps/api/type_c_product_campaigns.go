@@ -41,24 +41,27 @@ type productQuote struct {
 	Ready       bool               `json:"ready"`
 }
 type productCampaign struct {
-	ID           string                `json:"id"`
-	Name         string                `json:"name"`
-	Reference    string                `json:"reference"`
-	DeliveryDate string                `json:"deliveryDate"`
-	Status       string                `json:"status"`
-	Lines        []productCampaignLine `json:"lines"`
-	Quote        productQuote          `json:"quote"`
-	Revision     int                   `json:"revision"`
-	CreatedBy    string                `json:"createdBy"`
-	CreatedAt    time.Time             `json:"createdAt"`
-	UpdatedAt    time.Time             `json:"updatedAt"`
+	ID                string                `json:"id"`
+	Name              string                `json:"name"`
+	Reference         string                `json:"reference"`
+	DeliveryDate      string                `json:"deliveryDate"`
+	Status            string                `json:"status"`
+	Lines             []productCampaignLine `json:"lines"`
+	Quote             productQuote          `json:"quote"`
+	Revision          int                   `json:"revision"`
+	CreatedBy         string                `json:"createdBy"`
+	CreatedAt         time.Time             `json:"createdAt"`
+	UpdatedAt         time.Time             `json:"updatedAt"`
+	SubmissionStarted bool                  `json:"submissionStarted"`
+	QuoteNo           string                `json:"quoteNo"`
+	JobNos            []string              `json:"jobNos"`
 }
 
-const productCampaignFields = `id,name,reference,COALESCE(delivery_date::text,''),status,lines,quote,revision,created_by_name,created_at,updated_at`
+const productCampaignFields = `id,name,reference,COALESCE(delivery_date::text,''),status,lines,quote,revision,created_by_name,created_at,updated_at,printiq_progress IS NOT NULL,quote_no,job_nos`
 
 func scanProductCampaign(row pgx.Row) (productCampaign, error) {
 	var c productCampaign
-	err := row.Scan(&c.ID, &c.Name, &c.Reference, &c.DeliveryDate, &c.Status, &c.Lines, &c.Quote, &c.Revision, &c.CreatedBy, &c.CreatedAt, &c.UpdatedAt)
+	err := row.Scan(&c.ID, &c.Name, &c.Reference, &c.DeliveryDate, &c.Status, &c.Lines, &c.Quote, &c.Revision, &c.CreatedBy, &c.CreatedAt, &c.UpdatedAt, &c.SubmissionStarted, &c.QuoteNo, &c.JobNos)
 	return c, err
 }
 
@@ -174,8 +177,13 @@ func checkProductArtwork(product productSpec, page productArtworkPage) []string 
 	return warnings
 }
 
-func (a *app) productQuote(ctx context.Context, tenant, id string, lines []productCampaignLine) (productQuote, error) {
-	products, err := a.productCatalogue(ctx, tenant)
+type productDB interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+	QueryRow(context.Context, string, ...any) pgx.Row
+}
+
+func (a *app) productQuote(ctx context.Context, tenant, id string, lines []productCampaignLine, dbs ...productDB) (productQuote, error) {
+	products, err := a.productCatalogue(ctx, tenant, dbs...)
 	if err != nil {
 		return productQuote{}, errors.New("Could not load catalogue prices")
 	}
@@ -183,7 +191,7 @@ func (a *app) productQuote(ctx context.Context, tenant, id string, lines []produ
 	for _, product := range products {
 		byID[product.ID] = product
 	}
-	files, err := a.productArtwork(ctx, tenant, id)
+	files, err := a.productArtwork(ctx, tenant, id, dbs...)
 	if err != nil {
 		return productQuote{}, errors.New("Could not load campaign artwork")
 	}
@@ -282,22 +290,14 @@ func (a *app) handleProductCampaigns(w http.ResponseWriter, r *http.Request) {
 		productError(w, 400, "Save the campaign before submitting")
 		return
 	}
+	if payload.Submit {
+		a.submitTypeCProductCampaign(w, r, *tenant, *user, productCampaign{ID: id, Name: name, Reference: payload.Reference, DeliveryDate: payload.DeliveryDate, Lines: payload.Lines, Revision: payload.Revision}, payload.QuoteFingerprint)
+		return
+	}
 	quote, err := a.productQuote(ctx, tenant.ID, id, payload.Lines)
 	if err != nil {
 		productError(w, 400, err.Error())
 		return
-	}
-	status := "draft"
-	if payload.Submit {
-		if !quote.Ready || payload.DeliveryDate == "" {
-			productError(w, 400, "Set a delivery date and complete pricing and artwork assignments before submitting")
-			return
-		}
-		status = "submitted"
-		if payload.QuoteFingerprint == "" || payload.QuoteFingerprint != quote.Fingerprint {
-			productError(w, 409, "Quote changed. Review the updated quote and submit again.")
-			return
-		}
 	}
 	var saved productCampaign
 	if id == "" {
@@ -308,8 +308,8 @@ func (a *app) handleProductCampaigns(w http.ResponseWriter, r *http.Request) {
 	} else {
 		saved, err = scanProductCampaign(pool.QueryRow(ctx, `UPDATE type_c_product_campaigns SET
             name=$3,reference=$4,delivery_date=NULLIF($5,'')::date,lines=$6,quote=$7,status=$8,
-            revision=revision+1,updated_at=NOW() WHERE id=$1 AND tenant_id=$2 AND revision=$9 AND status='draft'
-            RETURNING `+productCampaignFields, id, tenant.ID, name, payload.Reference, payload.DeliveryDate, payload.Lines, quote, status, payload.Revision))
+            revision=revision+1,updated_at=NOW() WHERE id=$1 AND tenant_id=$2 AND revision=$9 AND status='draft' AND printiq_progress IS NULL
+            RETURNING `+productCampaignFields, id, tenant.ID, name, payload.Reference, payload.DeliveryDate, payload.Lines, quote, "draft", payload.Revision))
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		productError(w, 409, "Campaign changed or is no longer editable. Reload it and try again.")

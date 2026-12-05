@@ -82,6 +82,9 @@ func (a *app) submitPrintIQMarket(requestID string, campaign *campaignRecord, us
 	createQuoteValues.ProductCode = firstProduct.ProductCode
 	createQuoteValues.Quantity = strconv.Itoa(firstProduct.Quantity)
 	createQuotePayload := buildPrintIQCreateQuotePayload(createQuoteValues, nil, firstProduct, targetQuoteFreightPrice)
+	if plan.CalculateFreight {
+		delete(createQuotePayload, "TargetQuoteFreightPrice")
+	}
 	createQuoteResponse, failure := run(requestID, campaign, user, "CreateQuoteWithDelivery", createQuotePayload, a.optionService.createQuoteWithDelivery, firstProduct)
 	if failure != nil {
 		return result, failure

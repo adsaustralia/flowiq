@@ -2,8 +2,10 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"os/exec"
 	"strings"
@@ -68,7 +70,61 @@ func TestProductQuoteFingerprint(t *testing.T) {
 	}
 }
 
-func testTypeCProductCampaigns(t *testing.T, request func(string, string, string, any, bool) *httptest.ResponseRecorder, tenant string) {
+func testTypeCProductCampaigns(t *testing.T, app *app, request func(string, string, string, any, bool) *httptest.ResponseRecorder, tenant string) {
+	creates, accepts, products, failures := 0, 0, 0, 0
+	rejectedName, rejectedStep, lastCode := "", "", ""
+	uploads := map[string]string{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var p map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&p)
+		response := map[string]any{"IsError": false}
+		step := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
+		if step == "CreateQuoteWithDelivery" || step == "GetPrice" {
+			lastCode = printIQStringValue(p["ProductCode"])
+			if step == rejectedStep && lastCode == rejectedName {
+				_ = json.NewEncoder(w).Encode(map[string]any{"IsError": true, "ErrorMessage": "Product code does not exist."})
+				return
+			}
+		}
+		switch step {
+		case "CreateQuoteWithDelivery":
+			creates++
+			products = 1
+			if p["CustomerCode"] != "C" || p["Accept"] != "false" || p["TargetQuoteFreightPrice"] != nil {
+				t.Errorf("incorrect Type C quote: %#v", p)
+			}
+			response["QuoteNo"], response["QQDKey"] = fmt.Sprintf("Q%d", creates), 1
+		case "GetPrice":
+			products++
+			response["ProductKey"] = products
+			response["QuoteDetails"] = map[string]any{"Products": []any{map[string]any{"ProductKey": products, "QQDKey": products}}}
+		case "GetQuoteQuestions":
+			response["QQDPKey"] = p["QQDKey"]
+		case "SaveQuoteQuestions":
+		case "AcceptQuote":
+			accepts++
+			jobs := []any{}
+			for i := 1; i <= products; i++ {
+				jobs = append(jobs, map[string]any{"JobNo": fmt.Sprintf("Q%d-J%d", creates, i)})
+			}
+			response["AcceptanceDetails"] = map[string]any{"Products": jobs}
+		case "UploadArtworkURL":
+			if failures > 0 {
+				failures--
+				response["IsError"], response["ErrorMessage"] = true, "Artwork rejected"
+			} else {
+				uploads[printIQStringValue(p["JobNo"])] = printIQStringValue(p["ArtworkUrl"])
+			}
+		default:
+			t.Errorf("unexpected PrintIQ call: %s", r.URL.Path)
+		}
+		_ = json.NewEncoder(w).Encode(response)
+	}))
+	defer server.Close()
+	app.optionService = newOptionService(server.URL, t.TempDir())
+	app.optionService.setCachedLoginToken("test")
+	app.logDir, app.campaignImageDir = t.TempDir(), t.TempDir()
+	t.Setenv("APP_BASE_URL", "https://flowiq.test")
 	const base = "/api/type-c/"
 	query := "?tenantId=" + tenant
 	ok := func(rec *httptest.ResponseRecorder, status int, dest any) {
@@ -169,6 +225,43 @@ func testTypeCProductCampaigns(t *testing.T, request func(string, string, string
 		}
 	})
 
+	t.Run("confirmed product name correction", func(t *testing.T) {
+		var service catalogueProduct
+		for _, product := range seeded.Products {
+			if product.Service {
+				service = product
+				break
+			}
+		}
+		service.Pricing = &productPricing{Method: "item", RateCents: 7500}
+		for _, step := range []string{"CreateQuoteWithDelivery", "GetPrice"} {
+			serviceLines := []productCampaignLine{{ProductID: service.ID, MultipleKinds: true, Kinds: []productKind{{Name: "A", Quantity: 1}, {Name: "B", Quantity: 2}}}}
+			payload := map[string]any{"name": "Corrected product", "deliveryDate": "2027-01-04", "lines": serviceLines}
+			var created struct{ Campaign productCampaign }
+			ok(request("user", "POST", base+"product-campaigns", payload, false), 200, &created)
+			endpoint := base + "product-campaigns/" + created.Campaign.ID
+			payload["submit"], payload["revision"], payload["quoteFingerprint"] = true, created.Campaign.Revision, created.Campaign.Quote.Fingerprint
+			rejectedName, rejectedStep = service.Name, step
+			ok(request("user", "PUT", endpoint, payload, false), 400, nil)
+			beforeCreates, beforeAccepts := creates, accepts
+			service.Name += " corrected"
+			ok(request("super_admin", "PUT", base+"catalogue"+query, service, false), 200, nil)
+			ok(request("user", "PUT", endpoint, payload, false), 200, &created)
+			wantCreates := beforeCreates
+			if step == "CreateQuoteWithDelivery" {
+				wantCreates++
+			}
+			if lastCode != service.Name || creates != wantCreates || accepts != beforeAccepts+1 || len(created.Campaign.JobNos) != 2 || created.Campaign.Quote.TotalCents != 22500 {
+				t.Fatalf("correction lost quote, pricing or products: %+v", created.Campaign)
+			}
+			ok(request("user", "PUT", endpoint, payload, false), 200, nil)
+			if creates != wantCreates || accepts != beforeAccepts+1 {
+				t.Fatal("repeated submission recreated quote/jobs")
+			}
+		}
+		rejectedName, rejectedStep = "", ""
+	})
+
 	t.Run("multi-page artwork and locked quote", func(t *testing.T) {
 		if _, err := exec.LookPath("pdfinfo"); err != nil {
 			t.Skip("Poppler pdfinfo is unavailable")
@@ -201,7 +294,28 @@ func testTypeCProductCampaigns(t *testing.T, request func(string, string, string
 		var displayed productQuote
 		ok(request("user", "POST", route+"/quote", map[string]any{"lines": lines}, false), 200, &displayed)
 		draft["quoteFingerprint"] = displayed.Fingerprint
+		failures = 2
+		ok(request("user", "PUT", route, draft, false), 400, nil)
+		// A failed upload keeps completed quote/jobs and locks campaign edits.
+		draft["submit"] = false
+		ok(request("user", "PUT", route, draft, false), 409, nil)
+		draft["submit"] = true
+		beforeCreates, beforeAccepts := creates, accepts
 		ok(request("user", "PUT", route, draft, false), 200, &saved)
+		if creates != beforeCreates || accepts != beforeAccepts || len(uploads) != 2 || saved.Campaign.QuoteNo == "" || len(saved.Campaign.JobNos) != 2 {
+			t.Fatal("resume recreated quote/jobs or lost assigned artwork")
+		}
+		for i, job := range saved.Campaign.JobNos {
+			if !strings.Contains(uploads[job], fmt.Sprintf("-page-%d.pdf/", i+1)) {
+				t.Fatalf("artwork routed to wrong job: %s -> %s", job, uploads[job])
+			}
+			file := request("", "GET", uploads[job], nil, false)
+			ok(file, 200, nil)
+			pages, err := readProductPDF(context.Background(), file.Body.Bytes())
+			if err != nil || len(pages) != 1 {
+				t.Fatalf("PrintIQ must receive only the assigned PDF page: %v", err)
+			}
+		}
 		if saved.Campaign.Status != "submitted" || saved.Campaign.Quote.TotalCents != 5000 {
 			t.Fatalf("bad submitted quote: %+v", saved.Campaign)
 		}
@@ -212,7 +326,38 @@ func testTypeCProductCampaigns(t *testing.T, request func(string, string, string
 			t.Fatal("submitted quote changed after a catalogue price edit")
 		}
 		draft["revision"] = saved.Campaign.Revision
-		ok(request("user", "PUT", route, draft, false), 409, nil)
+		ok(request("user", "PUT", route, draft, false), 200, nil)
+	})
+	t.Run("double sided PrintIQ artwork", func(t *testing.T) {
+		if _, err := exec.LookPath("pdfinfo"); err != nil {
+			t.Skip("Poppler pdfinfo is unavailable")
+		}
+		item.Sides = "DS"
+		ok(request("super_admin", "PUT", base+"catalogue"+query, item, false), 200, nil)
+		payload := map[string]any{"name": "Double sided", "deliveryDate": "2027-01-04", "lines": []productCampaignLine{}}
+		var created struct{ Campaign productCampaign }
+		ok(request("user", "POST", base+"product-campaigns", payload, false), 200, &created)
+		endpoint := base + "product-campaigns/" + created.Campaign.ID
+		var uploaded struct{ File productArtworkFile }
+		ok(request("user", "POST", endpoint+"/artwork", buildProductTestPDF(), false), 201, &uploaded)
+		front, back := uploaded.File.ID+":1", uploaded.File.ID+":2"
+		kinds := []productKind{{Name: "Different backs", Quantity: 1, Artwork: front, BackArtwork: back}, {Name: "Same both sides", Quantity: 1, Artwork: front, SameArtworkBothSides: true}}
+		lines := []productCampaignLine{{ProductID: item.ID, MultipleKinds: true, Kinds: kinds}}
+		var displayed productQuote
+		ok(request("user", "POST", endpoint+"/quote", map[string]any{"lines": lines}, false), 200, &displayed)
+		payload["lines"], payload["submit"], payload["revision"], payload["quoteFingerprint"] = lines, true, created.Campaign.Revision, displayed.Fingerprint
+		ok(request("user", "PUT", endpoint, payload, false), 200, &created)
+		for i, job := range created.Campaign.JobNos {
+			file := request("", "GET", uploads[job], nil, false)
+			ok(file, 200, nil)
+			pages, err := readProductPDF(context.Background(), file.Body.Bytes())
+			if err != nil || len(pages) != 2 || pages[0].Width < 300 || pages[0].Width > 318 {
+				t.Fatalf("missing front/back artwork: %v %+v", err, pages)
+			}
+			if (i == 0 && pages[1].Width > 200) || (i == 1 && pages[1].Width < 299) {
+				t.Fatalf("wrong back artwork for job %s: %+v", job, pages)
+			}
+		}
 	})
 }
 

@@ -17,6 +17,7 @@ export type ProductQuote = {
 export type ProductCampaign = {
   id: string; name: string; reference: string; deliveryDate: string; status: 'draft' | 'submitted';
   lines: ProductLine[]; quote: ProductQuote; revision: number;
+  submissionStarted: boolean; quoteNo: string; jobNos: string[];
 };
 export type ProductArtwork = {
   id: string; name: string;
