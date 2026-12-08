@@ -30,12 +30,16 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [pdf, setPDF] = useState<{ url: string; page: number } | null>(null);
+  const [pdf, setPDF] = useState<{ key: string; url: string; page: number } | null>(null);
+  const artworkRequest = useRef<AbortController | null>(null);
   const [original, setOriginal] = useState('');
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; };
+    return () => {
+      mounted.current = false;
+      artworkRequest.current?.abort();
+    };
   }, []);
   useEffect(() => {
     onBusyChange(busy);
@@ -98,7 +102,8 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
   const availableProducts = products.filter(product => !lines.some(line => line.productId === product.id));
   const pages = artwork.flatMap(file => file.pages.map(page => ({
     key: `${file.id}:${page.number}`, file, page,
-  }))).map((entry, index) => ({ ...entry, label: `Creative${index + 1} · ${entry.file.name} · page ${entry.page.number}` }));
+    label: `${file.name} · page ${page.number}`,
+  })));
 
   const artworkLabel = (key?: string) => pages.find(page => page.key === key)?.label ?? (key ? 'Assigned artwork unavailable' : 'Artwork not assigned');
 
@@ -188,17 +193,28 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
     } finally { if (mounted.current) setBusy(false); }
   }
 
-  async function openPage(file: ProductArtwork, page: number) {
+  function closePreview() {
+    artworkRequest.current?.abort();
+    setPDF(null);
+  }
+
+  async function openPage(key: string, file: ProductArtwork, page: number) {
+    closePreview();
+    const request = new AbortController();
+    artworkRequest.current = request;
     setArtworkError('');
     try {
       const token = getApiAuthToken();
       const response = await fetch(buildApiUrl(route + '/artwork/' + encodeURIComponent(file.id) + query), {
+        signal: request.signal,
         headers: token ? { Authorization: 'Bearer ' + token } : {},
       });
       if (!response.ok) throw new Error('Could not open the artwork PDF.');
       const blob = await response.blob();
-      if (mounted.current) setPDF({ url: URL.createObjectURL(blob), page });
-    } catch (error) { if (mounted.current) setArtworkError(localError(error)); }
+      if (!request.signal.aborted) setPDF({ key, url: URL.createObjectURL(blob), page });
+    } catch (error) {
+      if (!request.signal.aborted) setArtworkError(localError(error));
+    }
   }
 
   if (loading) return <p role="status">Loading product campaign…</p>;
@@ -263,7 +279,7 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
       {campaign?.status === 'submitted' && <section role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200"><CheckCircle2 className="h-5 w-5 shrink-0" /><strong>Submitted for ADS review</strong>{campaign.quoteNo && <span>Quote: {campaign.quoteNo}</span>}{campaign.jobNos?.length > 0 && <span>Jobs: {campaign.jobNos.join(', ')}</span>}</section>}
     </form>
     <TypeCProductDialog line={productDraft} products={products.filter(product => product.id === editingProductId || availableProducts.some(available => available.id === product.id))} pages={pages} editing={Boolean(editingProductId)} campaignSaved={Boolean(campaignId)} onChange={setProductDraft} onClose={() => setProductDraft(null)} onSave={applyProduct} />
-    <Dialog open={manageArtworkOpen} onOpenChange={open => { setManageArtworkOpen(open); if (!open) setPDF(null); }}>
+    <Dialog open={manageArtworkOpen} onOpenChange={open => { setManageArtworkOpen(open); if (!open) closePreview(); }}>
       <DialogContent className="max-h-[85vh] overflow-y-auto" style={{ width: 'min(calc(100vw - 2rem), 52rem)' }}>
         <DialogHeader>
           <DialogTitle>Manage Artwork</DialogTitle>
@@ -277,15 +293,17 @@ export function TypeCProductCampaign({ campaignId, query, onSaved, onDirtyChange
         {(busy || refreshingArtwork) && <p role="status">{busy ? 'Uploading artwork…' : 'Loading artwork…'}</p>}
         {!pages.length && !busy && !refreshingArtwork && <p>No artwork pages saved for this campaign yet.</p>}
         <ul className="grid gap-2">
-          {pages.map(({ key, file, page, label }) => <li key={key} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-700 py-2">
-            <span className="break-all">{label}<span className="block text-sm text-slate-400">{page.trimConfirmed ? `Trim ${page.width.toFixed(2)} × ${page.height.toFixed(2)} mm` : 'Explicit TrimBox unconfirmed'}</span></span>
-            <Button type="button" variant="outline" onClick={() => void openPage(file, page.number)}>View page</Button>
-          </li>)}
+          {pages.map(({ key, file, page, label }) => {
+            const preview = pdf?.key === key ? pdf : null;
+            return <li key={key} className="grid min-w-0 gap-2 border-t border-slate-700 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="break-all">{label}<span className="block text-sm text-slate-400">{page.trimConfirmed ? `Trim ${page.width.toFixed(2)} × ${page.height.toFixed(2)} mm` : 'Explicit TrimBox unconfirmed'}</span></span>
+                <Button type="button" variant="outline" aria-expanded={Boolean(preview)} onClick={() => preview ? closePreview() : void openPage(key, file, page.number)}>{preview ? 'Close preview' : 'View page'}</Button>
+              </div>
+              {preview && <iframe title={`Artwork PDF preview for ${label}`} className="h-96 w-full rounded-md border border-slate-700" src={preview.url + '#page=' + preview.page} />}
+            </li>;
+          })}
         </ul>
-        {pdf && <div className="grid gap-2">
-          <div><Button type="button" variant="outline" onClick={() => setPDF(null)}>Close preview</Button></div>
-          <iframe title="Artwork PDF page" className="h-96 w-full rounded-md border border-slate-700" src={pdf.url + '#page=' + pdf.page} />
-        </div>}
       </DialogContent>
     </Dialog>
 
